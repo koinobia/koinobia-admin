@@ -147,6 +147,8 @@
     // 의견함·공동체 점검·저장 공간(036). 의견·신고 글은 운영자가 읽으라고 받은 것이라 화면 메모리에서만 쓴다
     feedbackList: (limit, unreadOnly) => rpc('admin_feedback_list', { p_limit: limit, p_unread_only: !!unreadOnly }),
     feedbackRead: id => rpc('admin_feedback_mark_read', { p_id: id }),
+    // 디다코 함께하기 응원 글(gbs supabase/037). before: 앞서 본 마지막 번호(없으면 맨 새 글부터). 한 번에 50건
+    cheerList: before => rpc('didako_support_cheer_list', { p_before: before == null ? null : Number(before), p_limit: 50 }),
     communityHealth: () => rpc('admin_community_health'),
     communityReports: () => rpc('admin_community_reports'),
     communityLookup: key => rpc('admin_community_lookup', { p_key: key }),

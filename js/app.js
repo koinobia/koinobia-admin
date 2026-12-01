@@ -6,7 +6,7 @@
   const root = document.getElementById('app');
   const MENU = [
     ['today', '오늘'], ['apply', '교회 신청'], ['church', '교회'], ['usage', '이용 통계'],
-    ['feedback', '의견함'], ['community', '공동체'], ['storage', '저장 공간'], ['news', '소식']
+    ['feedback', '의견함'], ['cheers', '응원 글'], ['community', '공동체'], ['storage', '저장 공간'], ['news', '소식']
   ];
   const S = { today: null, sess: null, admin: false, seq: 0, last: 0 };
   const BASE_TITLE = document.title;
@@ -132,6 +132,15 @@
       body = Views.feedback.render(d, { changed: n => countChanged('feedback_unread', n, 'feedback') });
       paint(el('div', null, menu(cur), body, footer()));
       return;
+    } else if (cur === 'cheers') {
+      let d;
+      try { d = await api.cheerList(null); }
+      catch (e) {
+        if (e.code === 'login' || e.code === 'forbidden') return my === S.seq && fail(e);
+        d = { error: e.code === 'sql' ? '디다코 서버 SQL 037(함께하기 응원 글)이 아직 없어요. docs/setup.md의 안내대로 넣어 주세요.' : (e.message || '불러오지 못했어요.') };
+      }
+      if (my !== S.seq) return;
+      body = Views.cheers.render(d);
     } else if (cur === 'community') {
       let d;
       try {
