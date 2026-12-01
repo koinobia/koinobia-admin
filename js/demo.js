@@ -62,6 +62,9 @@
     { id: 1, at: '2026-11-12T17:30:00+09:00', kind: '이랬으면', text: '다른 사람 기도제목을 한눈에 보고 싶어요.', named: false, nick: '', ver: 'v2026-11-01', width: 375, read: true }
   ];
   const fbUnread = () => fbAll.filter(f => !f.read).length;
+  // 디다코 응원 글(HTML이 든 글은 글자로만 보이는지 보려는 것). ?demo&no037은 서버 SQL 037이 없는 모양
+  const cheerAll = mode === 'empty' ? [] : Array.from({ length: 63 }, (_, i) => ({ id: 63 - i, at: new Date(Date.now() - i * 5 * 36e5).toISOString(), ver: 'v2026-12-01',
+    text: i === 0 ? '응원합니다.\n<b>디다코</b> 덕분에 말씀 읽는 시간이 생겼어요.' : i === 1 ? '매달 조금씩 보태고 싶어요. 고맙습니다.' : '응원 글 예시 ' + (63 - i) }));
   // 소식 글(045). 쓰기는 메모리에만 반영한다. ?demo&no045는 서버 SQL 045가 없는 모양, ?demo=empty는 글이 없는 모양
   let newsSeq = 6;
   const no046 = q.has('no046');
@@ -444,6 +447,11 @@
           const lim = Math.min(200, Math.max(1, Number(a.p_limit) || 50));
           const items = fbAll.filter(f => !a.p_unread_only || !f.read).slice(0, lim);
           return ok({ unread: fbUnread(), items: JSON.parse(JSON.stringify(items)) });
+        }
+        if (name === 'didako_support_cheer_list') {
+          if (q.has('no037')) throw err('PGRST202', 'function not found', 404);
+          const before = a.p_before == null ? Infinity : Number(a.p_before), lim = Math.min(100, Math.max(1, Number(a.p_limit) || 50));
+          return ok({ total: cheerAll.length, items: JSON.parse(JSON.stringify(cheerAll.filter(c => c.id < before).slice(0, lim))) });
         }
         if (name === 'admin_feedback_mark_read') {
           const f = fbAll.find(x => x.id === a.p_id);
