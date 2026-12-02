@@ -27,7 +27,7 @@
     if (m) return fail('forbidden', m[1]);
     m = /^(bad|busy): ([\s\S]*)$/.exec(msg);
     if (m) return fail(m[1], m[2]);
-    if (sql === 'PGRST202' || status === 404) return fail('sql', '서버 SQL이 아직 없어요. docs/setup.md의 안내대로 036·037·040·045 중 필요한 번호를 넣어 주세요.');
+    if (sql === 'PGRST202' || status === 404) return fail('sql', '서버 SQL이 아직 없어요. docs/setup.md의 안내대로 036·037·040·045 중 필요한 번호를 넣어 주세요(교재는 디다코 005·007·034).');
     if (sql === '57014') return fail('slow', '서버가 시간 안에 답하지 못했어요. 기간을 줄여 보세요.');
     if (status === 0 || /fetch|network|abort/i.test(msg + String(err && err.name || ''))) return fail('net', '서버가 답하지 않아요. 잠시 뒤 다시 해 주세요.');
     return fail('bad', '서버가 받지 못했어요. 잠시 뒤 다시 해 주세요.');
@@ -160,6 +160,13 @@
     newsSave: a => rpc('admin_news_save', Object.assign({ p_id: a.id || null, p_title: a.title, p_tag: a.tag || '', p_summary: a.summary || '', p_body: a.body, p_date: a.date || null, p_status: a.status },
       a.old ? {} : { p_kind: a.kind || '공지', p_app: a.app || '', p_source: a.source || '' })),
     newsDelete: id => rpc('admin_news_delete', { p_id: id }),
+    // 디다코 기본 교재(gbs 서버 005·007·034). 교재는 공개 자료라 기록 내용이 아니다. 모든 함수가 안에서 앱 관리자를 본다. 책 정보·과 목록은 baseSave, 본문(질문 자료)은 baseGuidesSeed 한 곳에만 둔다
+    baseList: () => rpc('didako_base_list'),
+    baseGuides: id => rpc('didako_base_guides', { p_book: id }),
+    baseGuidesStatus: () => rpc('didako_base_guides_status'),
+    baseGuidesSeed: (id, guides) => rpc('didako_base_guides_seed', { p_book: id, p_guides: guides }),
+    baseSave: (id, data) => rpc('didako_base_save', { p_book: id, p_data: data }),
+    baseHide: (id, on) => rpc('didako_base_hide', { p_book: id, p_on: !!on }),
     // 서버 SQL 준비 상태 점검. 이미 쓰는 읽기 함수를 하나씩 불러 보고 'ok'(있음)·'missing'(없음)·'unknown'(확인 못 함)만 돌려준다. 아무것도 바꾸지 않는다
     async serverCheck() {
       const need = (ok) => { if (!ok) throw fail('sql', ''); };

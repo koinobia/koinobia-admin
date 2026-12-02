@@ -6,7 +6,7 @@
   const root = document.getElementById('app');
   const MENU = [
     ['today', '오늘'], ['apply', '교회 신청'], ['church', '교회'], ['usage', '이용 통계'],
-    ['feedback', '의견함'], ['cheers', '응원 글'], ['community', '공동체'], ['storage', '저장 공간'], ['news', '소식']
+    ['feedback', '의견함'], ['cheers', '응원 글'], ['books', '교재'], ['community', '공동체'], ['storage', '저장 공간'], ['news', '소식']
   ];
   const S = { today: null, sess: null, admin: false, seq: 0, last: 0 };
   const BASE_TITLE = document.title;
@@ -141,6 +141,17 @@
       }
       if (my !== S.seq) return;
       body = Views.cheers.render(d);
+    } else if (cur === 'books') {
+      let d;
+      try {
+        const r = await Promise.all([api.baseList(), api.baseGuidesStatus().catch(e => (e && (e.code === 'login' || e.code === 'forbidden') ? Promise.reject(e) : {}))]);
+        d = { rows: r[0], status: r[1] };
+      } catch (e) {
+        if (e.code === 'login' || e.code === 'forbidden') return my === S.seq && fail(e);
+        d = { error: e.code === 'sql' ? '디다코 서버 SQL(005·007·034)이 아직 없어요. 디다코 저장소의 docs/setup.md 3-23을 보세요.' : (e.message || '불러오지 못했어요.') };
+      }
+      if (my !== S.seq) return;
+      body = Views.books.render(d);
     } else if (cur === 'community') {
       let d;
       try {

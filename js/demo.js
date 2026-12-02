@@ -414,6 +414,33 @@
       return { app: a.p_app, as_of: '2026-11-19', days: 30, active: N(85, 'dm1'), dormant: N(35, 'dm2'), dormant_rate: Rr(35 / 120, 'dm3', 35) };
     }
   };
+  // 디다코 교재(지어낸 교재 넷): 공개·숨김·예전 고친 판·책 줄 없이 본문만 있는 교재를 한 번씩 보인다. 서버 함수는 gbs 005·007·034
+  const bkMkGuide = (id, no) => ({
+    guide: '이 과는 천천히 읽어요. 먼저 한 사람씩 짧게 말하게 해 주세요.',
+    stages: [
+      { name: '마음 열기', qs: [{ id: id + '-q' + no + 'a', t: '이번 주에 가장 기억에 남는 일은 무엇인가요? <b>태그</b>처럼 보이는 글자도 그대로 보여야 해요.', sub: '짧게 말해도 좋아요.', vs: [], lead: '말하고 싶은 사람부터 시작해요.' }] },
+      { name: '들어가며', qs: [{ id: id + '-r' + no, kind: 'read', h: '예시 읽을 글', t: '이것은 화면을 확인하려고 지어낸 읽을 글이에요.\n\n둘째 문단도 있어요. 사람 이름이나 실제 내용은 들어 있지 않아요.', imgs: [{ src: 'demo.jpg', w: 1600, h: 900, alt: '예시 그림', cap: '예시', after: 0 }] },
+        { id: id + '-q' + no + 'b', t: '읽은 글에서 마음에 남은 말은 무엇인가요?', sub: '', vs: ['예시서 1:1~3', '예시서 2:4'], lead: '' }] }
+    ],
+    triple: [{ id: id + '-t' + no + 'a', who: '아버지', t: '이 본문에서 알 수 있는 하나님은 어떤 분이신가요?' }, { id: id + '-t' + no + 'b', who: '아들', t: '이 본문은 예수님을 어떻게 가리키나요?' }]
+  });
+  const bkMeta = (id, title, n, extra) => Object.assign({ title, coverName: title, period: '', closed: false, kind: '자유 모임', level: '3', levelNote: '처음 읽어도 괜찮아요.', cover: { motif: 'cord', color: 'sky' }, range: '예시서 1~' + n + '장', source: '지어낸 예시',
+    lessons: Array.from({ length: n }, (_, i) => ({ no: i + 1, name: '예시 ' + (i + 1) + '과', ref: '예시서 ' + (i + 1) + ':1~10', intro: '화면 확인용으로 지어낸 소개예요.', body: '이번 과에서 읽는 내용이에요.', wrap: '다음 모임 전까지 한 번 더 읽어 보아요.', date: '', state: 'upcoming' })) }, extra || {});
+  const bkGuides = (id, n) => { const g = {}; for (let i = 1; i <= n; i++) g[String(i)] = bkMkGuide(id, i); return g; };
+  const bkNow = () => new Date().toISOString();
+  const bkRows = mode === 'empty' ? [] : [
+    { id: 'demo-walk', data: bkMeta('demo-walk', '예시 교재 하나', 3), hidden: false, removed: false, updatedAt: bkNow() },
+    { id: 'demo-path', data: bkMeta('demo-path', '예시 교재 둘', 4), hidden: true, removed: false, updatedAt: bkNow() },
+    { id: 'demo-old', data: Object.assign(bkMeta('demo-old', '예시 교재 셋(예전 고친 판)', 2), { guides: bkGuides('demo-old', 2), edited: true }), hidden: false, removed: false, updatedAt: bkNow() }
+  ];
+  const bkTable = mode === 'empty' ? {} : { 'demo-walk': { guides: bkGuides('demo-walk', 3), updatedAt: bkNow() }, 'demo-path': { guides: bkGuides('demo-path', 4), updatedAt: bkNow() }, 'demo-old': { guides: bkGuides('demo-old', 2), updatedAt: bkNow() }, 'demo-file': { guides: bkGuides('demo-file', 2), updatedAt: bkNow() } };
+  const bkChars = v => typeof v === 'string' ? v.length : Array.isArray(v) ? v.reduce((n, x) => n + bkChars(x), 0) : v && typeof v === 'object' ? Object.values(v).reduce((n, x) => n + bkChars(x), 0) : 0;
+  const bkOk = id => /^[a-z0-9][a-z0-9-]{0,63}$/.test(String(id || ''));
+  const bkBook = a => {
+    if (q.has('no034')) throw err('PGRST202', 'function not found', 404);
+    if (!bkOk(a.p_book)) throw bad('올바르지 않은 요청이에요.');
+  };
+  const clone = v => JSON.parse(JSON.stringify(v));
   window.AdminDemo = {
     mode,
     rpc: (name, a) => new Promise((ok, no) => setTimeout(() => {
@@ -500,6 +527,44 @@
             if (k < 0) throw bad('글을 찾지 못했어요.');
             newsAll.splice(k, 1); putLog('news-delete', String(a.p_id)); return ok(newsOut());
           }
+        }
+        if (name === 'didako_base_list') { bkBook({ p_book: 'x' }); return ok(clone(bkRows)); }
+        if (name === 'didako_base_guides_status') {
+          bkBook({ p_book: 'x' });
+          const o = {}; Object.keys(bkTable).forEach(k => { o[k] = { lessons: Object.keys(bkTable[k].guides).length, chars: bkChars(bkTable[k].guides), updatedAt: bkTable[k].updatedAt }; });
+          return ok(o);
+        }
+        if (name === 'didako_base_guides') {
+          bkBook(a);
+          const r = bkRows.find(x => x.id === a.p_book);
+          if (r && r.data && r.data.guides) return ok({ guides: clone(r.data.guides), updatedAt: r.updatedAt });
+          const t = bkTable[a.p_book];
+          if (!t) throw bad('아직 서버에 올리지 않은 교재예요.');
+          return ok({ guides: clone(t.guides), updatedAt: t.updatedAt });
+        }
+        if (name === 'didako_base_guides_seed') {
+          bkBook(a);
+          const g = a.p_guides;
+          if (/^db/.test(a.p_book) || !g || typeof g !== 'object' || Array.isArray(g) || !Object.keys(g).length || Object.keys(g).some(k => !/^[1-9][0-9]{0,2}$/.test(k))) throw bad('과 번호와 질문 자료의 모양이 맞지 않아요.');
+          if (JSON.stringify(g).length > 524288) throw bad('본문이 너무 길어요.');
+          bkTable[a.p_book] = { guides: clone(g), updatedAt: bkNow() };
+          return ok({ ok: true, lessons: Object.keys(g).length, chars: bkChars(g) });
+        }
+        if (name === 'didako_base_save') {
+          bkBook(a);
+          if (!a.p_data || typeof a.p_data !== 'object' || Array.isArray(a.p_data)) throw bad('올바르지 않은 요청이에요.');
+          const r = bkRows.find(x => x.id === a.p_book);
+          if (r) { r.data = clone(a.p_data); r.updatedAt = bkNow(); }
+          else bkRows.push({ id: a.p_book, data: clone(a.p_data), hidden: /^db/.test(a.p_book), removed: false, updatedAt: bkNow() });
+          putLog('base-save', a.p_book);
+          return ok({ ok: true, updatedAt: bkNow() });
+        }
+        if (name === 'didako_base_hide') {
+          bkBook(a);
+          const r = bkRows.find(x => x.id === a.p_book);
+          if (r) { r.hidden = a.p_on === true; r.updatedAt = bkNow(); }
+          else bkRows.push({ id: a.p_book, data: null, hidden: a.p_on === true, removed: false, updatedAt: bkNow() });
+          return ok({ ok: true, hidden: a.p_on === true });
         }
         if (name === 'admin_church_list') return ok(cList());
         if (name === 'admin_setting_list') return ok(sList());

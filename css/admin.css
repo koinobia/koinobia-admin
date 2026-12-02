@@ -446,3 +446,23 @@ select.nw-pill { appearance: auto; }
 .md blockquote { margin: .9em 0 0; padding: .8em 1em; border-left: 3px solid var(--accent-mid); background: var(--surface-2); border-radius: 0 12px 12px 0; }
 .nw-tools .nw-ib { width: 40px; }
 @media (max-width: 499px) { .nw-tools .nw-ib { width: 36px; } .nw-tools-in { gap: 0; } }
+/* 교재 */
+.bk-title { margin: 0; font-size: 1.1em; overflow-wrap: anywhere; }
+.bk-card .hint { overflow-wrap: anywhere; }
+.bk-back { margin: 0 0 .2em -.2em; }
+.bk-ta { min-height: 5em; resize: vertical; line-height: 1.65; }
+.bk-f { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 0; }
+.bk-f .hint { margin: 0; }
+.bk-q { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.bk-q .eyebrow { margin: 0 0 .2em; }
+.bk-lessons { list-style: none; margin: .4em 0 0; padding: 0; display: flex; flex-direction: column; }
+.bk-lessons li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.bk-lessons li:first-child { border-top: 0; }
+.bk-ln { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.bk-ln .hint { margin: 0; }
+.bk-bar { display: flex; gap: .5em; flex-wrap: wrap; margin: 14px 0 0; }
+.bk > .card, .bk > .aa-grid { margin: 14px 0 0; }
+.bk > .actions { margin-top: 14px; }
+.bk > .ch-todos { margin: 4px 0 0; }
+.bk > .msg, .bk > .aa-err { margin: 12px 0 0; }
+.bk-upload { margin-top: 24px !important; }
