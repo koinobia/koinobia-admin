@@ -23,10 +23,11 @@
 ## 코드 규칙
 - **서버 부르기는 `js/api.js` 한 파일에만 둔다.** 화면 코드는 `api.today()`, `api.churchList()`처럼 뜻으로만 부르고 서버 함수 이름·요청 모양을 모른다(함수 이름 목록은 `docs/design.md` 4장 표).
 - 서버가 준 글은 모두 `textContent`로만 넣는다. `innerHTML`·`insertAdjacentHTML`·`eval`·`style` 속성을 쓰지 않는다.
+  - 예외(2026-12-02, 사용자 허락): 교재 종이책 PDF 쪽 `print.html`과 `js/print/`만은 조판 엔진(`book-print.js`, `md.js`)이 만든 HTML 글자를 넣는다. 서버 글은 모두 `esc`를 거친 뒤에만 HTML이 되고, 이 쪽의 CSP만 `style-src 'unsafe-inline'`을 갖는다. 그 밖의 화면은 위 규칙 그대로다.
 - `config.js`에는 `SUPABASE_URL`과 publishable 키까지만 둔다. `secret`·`service_role` 키는 어디에도 두지 않는다.
 - 로그인은 `supabase-js`가 한다. 로그인에서 돌아온 `?code`가 주소에 남지 않게 한다.
 - **기록 내용(이름·기도제목·기록 글)을 부르는 함수는 만들지 않는다.** 예외는 운영자가 읽으라고 받은 글 셋뿐이다: 의견함 글, 교회 신청서(연락처·대표 목사님 이름), 공동체 신고 상세.
-- 외부 CDN 스크립트는 쓰지 않는다. `js/vendor/`에는 `supabase.js` 하나만 둔다.
+- 외부 CDN 스크립트는 쓰지 않는다. `js/vendor/`에는 `supabase.js`와 `paged.polyfill.min.js`(쪽 나누기 도구, `print.html`에서만 쓴다) 둘만 둔다(2026-12-02, 사용자 허락).
 
 ## 화면 글과 숫자
 - 화면 글과 주석은 한국어. 이모지는 넣지 않는다.

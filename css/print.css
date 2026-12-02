@@ -1,0 +1,54 @@
+/* 교재 PDF 쪽(print.html) 바깥 틀. 쪽 안의 글 모양은 js/print/book-print.js가 만든다. 색은 admin.css :root의 코이데 변수 값을 그대로 쓴다 */
+:root { color-scheme: light; --ink: #1B2523; --ink-2: #5B6965; --line: #D7DEDA; --surface: #F7F8F6; --accent: #2B6A62; --on-accent: #FFFFFF; --page: #E8EBE8; }
+html { background: #6b7370; }
+body { margin: 0; font: 400 14px/1.6 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+#bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); color: var(--ink); }
+#bar b { font-weight: 600; }
+#msg { flex: 1 1 260px; color: var(--ink-2); }
+#btns { display: flex; flex-wrap: wrap; gap: 8px; }
+#bar button { appearance: none; min-height: 40px; padding: 0 18px; border: 1px solid var(--accent); border-radius: 12px; background: var(--accent); color: var(--on-accent); font: 600 14px 'IBM Plex Sans KR', sans-serif; cursor: pointer; }
+#bar button[disabled] { opacity: .45; cursor: default; }
+#bar button.ghost { background: transparent; color: var(--accent); }
+#stage { padding: 20px 0 60px; }
+#src { position: absolute; left: -99999px; top: 0; visibility: hidden; }
+#err { margin: 40px auto; max-width: 420px; padding: 20px; border-radius: 12px; background: var(--surface); text-align: center; }
+.pagedjs_pages { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.pagedjs_page { background: #fff; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); flex: none; }
+@media screen {
+  body.cover #stage { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  body.cover .spread { zoom: .5; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); }
+  body.a4 #stage { display: flex; flex-direction: column; align-items: center; }
+  body.a4 .a4p { width: 210mm; max-width: 100%; box-sizing: border-box; padding: 16mm 18mm; background: #fff; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); }
+}
+/* 표지는 바깥 펼침면(뒤표지·책등·앞표지)과 안쪽(표2·표3)을 따로 저장한다. 누른 쪽만 인쇄한다 */
+#stage.only-0 > .spread:nth-of-type(2), #stage.only-1 > .spread:nth-of-type(1) { display: none; }
+@media print {
+  html, body { background: #fff; }
+  #bar, #err { display: none !important; }
+  #stage { padding: 0; }
+  #src { display: none !important; }
+  .pagedjs_pages { display: block; }
+  .pagedjs_page { box-shadow: none; margin: 0 !important; }
+  .pagedjs_pages > .pagedjs_page:last-of-type { break-after: auto !important; page-break-after: auto !important; }
+}
+/* 과 한 장 인쇄(A4): 참여자판은 답 쓰는 줄이 있고, 모임장판은 진행 안내와 해설이 더해진다 */
+.a4p { font: 400 10.5pt/1.65 'IBM Plex Sans KR', 'Apple SD Gothic Neo', sans-serif; color: #111; }
+.a4p .bk { margin: 0 0 2mm; color: #555; font-size: 9pt; }
+.a4p h1 { font: 700 18pt/1.35 'Gowun Batang', serif; margin: 0 0 1mm; }
+.a4p .ref { margin: 0 0 3mm; color: #333; font-weight: 600; }
+.a4p .intro { margin: 0 0 4mm; color: #333; }
+.a4p h2 { font: 700 12.5pt/1.4 'Gowun Batang', serif; margin: 7mm 0 2mm; padding-bottom: 1mm; border-bottom: .4mm solid #111; break-after: avoid; }
+.a4p .q { break-inside: avoid; margin: 0 0 4mm; }
+.a4p .qt { margin: 0; font-weight: 600; }
+.a4p .sub, .a4p .vs { margin: .5mm 0 0; color: #444; font-size: 9.5pt; }
+.a4p .lead { margin: 1.5mm 0 0; padding: 1.5mm 3mm; border-left: 1mm solid #111; background: #eee; font-size: 9.5pt; white-space: pre-wrap; }
+.a4p .lead b { display: block; font-size: 8.5pt; }
+.a4p .lines { height: 15mm; margin-top: 1mm; background-image: repeating-linear-gradient(to bottom, transparent 0 7.2mm, #999 7.2mm 7.5mm); }
+.a4p .rd { margin: 0 0 4mm; }
+.a4p .rd h3 { font: 700 11pt/1.4 'Gowun Batang', serif; margin: 0 0 1mm; }
+.a4p .md p { margin: 1.5mm 0 0; }
+.a4p .md table { border-collapse: collapse; margin-top: 2mm; }
+.a4p .md th, .a4p .md td { border: .3mm solid #888; padding: 1mm 2mm; text-align: left; }
+.a4p .wrapbox { break-inside: avoid; margin-top: 6mm; padding: 2mm 3mm; border: .3mm solid #111; border-left: 1.2mm solid #111; background: #f0f0f0; white-space: pre-wrap; }
+.a4p .guide { margin: 0 0 4mm; padding: 2mm 3mm; border: .3mm solid #111; white-space: pre-wrap; }
+@media print { body.a4 .a4p { padding: 0; width: auto; } }

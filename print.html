@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 종이책용 쪽은 조판 도구(Paged.js)와 책 엔진이 글자를 HTML로 만들어 얹고 쪽마다 스타일을 만든다. 그래서 이 쪽만 style-src에 'unsafe-inline'을 둔다(docs/design.md 결정 기록 2026-12-02). 서버 글은 모두 esc를 거친다 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://knzibzjnpkcpelwfqdvx.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>교재 PDF - 코이노비아 앱 관리</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%2212%22 fill=%22%232B6A62%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/print.css">
+</head>
+<body>
+<div id="bar"><b id="ttl">교재 PDF</b><span id="msg">준비하고 있어요…</span><span id="btns"></span></div>
+<div id="stage"></div>
+<div id="src"></div>
+<script src="js/print/paged-config.js"></script>
+<script src="config.js"></script>
+<script src="js/vendor/supabase.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/api.js"></script>
+<script src="js/vendor/paged.polyfill.min.js"></script>
+<script src="js/print/md.js"></script>
+<script src="js/print/koinobia-logo.js"></script>
+<script src="js/print/book-print.js"></script>
+<script src="js/print/print-page.js"></script>
+</body>
+</html>

@@ -435,6 +435,7 @@
   ];
   const bkTable = mode === 'empty' ? {} : { 'demo-walk': { guides: bkGuides('demo-walk', 3), updatedAt: bkNow() }, 'demo-path': { guides: bkGuides('demo-path', 4), updatedAt: bkNow() }, 'demo-old': { guides: bkGuides('demo-old', 2), updatedAt: bkNow() }, 'demo-file': { guides: bkGuides('demo-file', 2), updatedAt: bkNow() } };
   const bkChars = v => typeof v === 'string' ? v.length : Array.isArray(v) ? v.reduce((n, x) => n + bkChars(x), 0) : v && typeof v === 'object' ? Object.values(v).reduce((n, x) => n + bkChars(x), 0) : 0;
+  const bkPrint = {};
   const bkOk = id => /^[a-z0-9][a-z0-9-]{0,63}$/.test(String(id || ''));
   const bkBook = a => {
     if (q.has('no034')) throw err('PGRST202', 'function not found', 404);
@@ -527,6 +528,13 @@
             if (k < 0) throw bad('글을 찾지 못했어요.');
             newsAll.splice(k, 1); putLog('news-delete', String(a.p_id)); return ok(newsOut());
           }
+        }
+        if (name === 'didako_base_print_list') { bkBook({ p_book: 'x' }); return ok(clone(bkPrint)); }
+        if (name === 'didako_base_print_save') {
+          bkBook(a);
+          if (!a.p_info || typeof a.p_info !== 'object' || Array.isArray(a.p_info)) throw bad('올바르지 않은 요청이에요.');
+          bkPrint[a.p_book] = clone(a.p_info); putLog('print-save', a.p_book);
+          return ok({ ok: true, info: clone(bkPrint[a.p_book]) });
         }
         if (name === 'didako_base_list') { bkBook({ p_book: 'x' }); return ok(clone(bkRows)); }
         if (name === 'didako_base_guides_status') {

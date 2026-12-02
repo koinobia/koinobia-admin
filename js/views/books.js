@@ -22,7 +22,7 @@
   // d: {rows, status} 또는 {error}. rows: didako_base_list의 줄, status: didako_base_guides_status의 { 교재 id: {lessons, chars, updatedAt} }
   function render(d) {
     const st = { rows: (d && d.rows) || [], status: (d && d.status) || {}, error: (d && d.error) || '', cur: null, lesson: null, guides: {}, gerr: '', work: null,
-      busy: false, err: '', note: '', ask: null, plan: null, results: null, tab: 'write', base: null, leave: false, pvLeader: false };
+      busy: false, err: '', note: '', ask: null, plan: null, results: null, tab: 'write', base: null, leave: false, pvLeader: false, print: null, printErr: '', pf: null };
     let qSerial = 0;
     const sec = el('section', { class: 'bk' });
     const redraw = () => { sec.replaceChildren(...build()); };
@@ -63,6 +63,7 @@
       st.cur = id; st.lesson = null; st.work = null; st.err = ''; st.note = ''; st.ask = null; st.gerr = '';
       redraw(); window.scrollTo(0, 0);
       if (!st.guides[id] && st.status[id] || legacy(id)) { await loadGuides(id); if (st.cur === id) redraw(); }
+      if (!st.print && !st.printErr) { await loadPrint(); if (st.cur === id && st.lesson == null) redraw(); }
     }
     const back = () => { st.cur = null; st.lesson = null; st.work = null; st.err = ''; st.note = ''; st.ask = null; redraw(); window.scrollTo(0, 0); };
 
@@ -279,6 +280,8 @@
       kids.push(el('button', { class: 'link bk-back', type: 'button', onclick: () => { if (dirty()) { st.leave = true; redraw(); } else leave(); } }, '‹ ' + titleOf(id)));
       kids.push(el('h1', null, '제' + no + '과 편집'));
       kids.push(el('p', { class: 'hint' }, '성경 본문은 붙여 넣지 말고 장절만 적어 주세요. [저장]을 누르면 서버에 올라가요.'));
+      kids.push(el('div', { class: 'actions' }, pdfLink('이 과 인쇄(참여자판)', printUrl(id, 'lesson', '&no=' + no + '&who=member'), true, dirty() || st.busy), pdfLink('이 과 인쇄(모임장판)', printUrl(id, 'lesson', '&no=' + no + '&who=leader'), true, dirty() || st.busy)));
+      if (dirty()) kids.push(el('p', { class: 'hint' }, '인쇄는 저장한 글로 만들어요. 먼저 저장해 주세요.'));
       kids.push(el('div', { class: 'bk-tabs', role: 'group', 'aria-label': '편집 방식' },
         el('button', { class: 'btn small' + (st.tab === 'write' ? '' : ' ghost'), type: 'button', 'aria-pressed': String(st.tab === 'write'), onclick: () => keepY(() => { st.tab = 'write'; }) }, '쓰기'),
         el('button', { class: 'btn small' + (st.tab === 'preview' ? '' : ' ghost'), type: 'button', 'aria-pressed': String(st.tab === 'preview'), onclick: () => keepY(() => { st.tab = 'preview'; }) }, '미리보기')));
@@ -291,6 +294,68 @@
         el('button', { class: 'btn ghost', type: 'button', disabled: st.busy, onclick: () => { if (dirty()) { st.leave = true; redraw(); } else leave(); } }, '목록으로'),
         dirty() ? el('span', { class: 'hint' }, '저장하지 않은 고침이 있어요') : null));
       return kids;
+    }
+
+    // ---- 종이책(퍼플 규격) PDF: 제본용 책 정보를 서버에 두고, 본문·표지·과 인쇄 PDF는 새 탭(print.html)에서 만든다 ----
+    const PAGES_KEY = 'koinobia-admin-print-pages';
+    const pagesOf = id => { try { const o = JSON.parse(localStorage.getItem(PAGES_KEY) || '{}'); return Number(o && o[id]) || 0; } catch (e) { return 0; } };
+    const BP = () => window.DidakoBookPrint;
+    async function loadPrint() {
+      st.printErr = '';
+      try { const r = await api.basePrintList(); st.print = isObj(r) ? r : {}; }
+      catch (e) { st.print = null; st.printErr = e && e.code === 'sql' ? '제본용 책 정보 칸이 서버에 아직 없어요(gbs 서버 SQL 032·033).' : (e && e.message) || '제본용 책 정보를 받지 못했어요.'; }
+    }
+    // 폼에서 고치는 값은 st.pf = { id, info, base }. 서버에 저장하기 전에는 PDF 쪽이 모르므로, 고친 채로는 PDF 단추를 막는다
+    const pfOf = id => {
+      if (!st.pf || st.pf.id !== id) { const info = BP().infoOf(id, st.print && st.print[id]); if (info.author === '이준유 + Claude.ai') info.author = '이준유 with Claude.ai'; st.pf = { id, info, base: clone(info) }; }
+      return st.pf;
+    };
+    const printDirty = id => !!st.pf && st.pf.id === id && !same(st.pf.info, st.pf.base);
+    const pdfLink = (label, href, ghost, off) => off ? el('span', { class: 'btn small' + (ghost ? ' ghost' : ''), 'aria-disabled': 'true' }, label)
+      : el('a', { class: 'btn small' + (ghost ? ' ghost' : ''), href, target: '_blank', rel: 'noopener' }, label);
+    const printUrl = (id, kind, extra) => 'print.html?' + (window.AdminDemo ? 'demo&' : '') + 'book=' + encodeURIComponent(id) + '&kind=' + kind + (extra || '');
+    function printCard(id) {
+      const kids = [el('h2', null, '종이책 만들기(퍼플 규격)')];
+      if (st.printErr) return el('div', { class: 'card aa-form' }, ...kids, el('p', { class: 'aa-err', role: 'alert' }, st.printErr));
+      if (!st.print) return el('div', { class: 'card aa-form' }, ...kids, el('p', { class: 'hint' }, '책 정보를 받는 중이에요…'));
+      const pf = pfOf(id), i = pf.info, pages = pagesOf(id);
+      const inp = (label, key, max, ph, mode) => el('div', { class: 'bk-f' }, el('label', { class: 'label', for: 'bkp-' + key }, label),
+        el('input', { class: 'field', id: 'bkp-' + key, type: 'text', maxlength: String(max), placeholder: ph || null, autocomplete: 'off', inputmode: mode || null, value: str(i[key]), oninput: ev => { i[key] = ev.target.value; refreshBtns(); } }));
+      const area = (label, key, rows, max, help) => el('div', { class: 'bk-f' }, el('label', { class: 'label', for: 'bkp-' + key }, label),
+        el('textarea', { class: 'field bk-ta', id: 'bkp-' + key, rows: String(rows), maxlength: String(max), oninput: ev => { i[key] = ev.target.value; refreshBtns(); } }, str(i[key])), help ? el('p', { class: 'hint' }, help) : null);
+      const sel = (label, key, rows, toVal) => el('div', { class: 'bk-f' }, el('label', { class: 'label', for: 'bkp-' + key }, label),
+        el('select', { class: 'field', id: 'bkp-' + key, onchange: ev => { i[key] = toVal(ev.target.value); refreshBtns(); } }, ...rows.map(([v, n]) => el('option', { value: String(v), selected: String(v) === String(key === 'lines' ? i.lines : i[key]) }, n))));
+      const wrapBtns = el('div', { class: 'actions' }), hintEl = el('p', { class: 'hint' }), saveBtn = el('button', { class: 'btn small', type: 'button', onclick: () => save() }, '제본용 책 정보 저장');
+      function refreshBtns() {
+        wrapBtns.replaceChildren(...btns()); const d = printDirty(id); saveBtn.disabled = st.busy || !d;
+        hintEl.textContent = d ? '책 정보를 고친 뒤에는 먼저 [제본용 책 정보 저장]을 눌러 주세요(저장한 값으로 만들어요).' : pages ? '마지막으로 만든 본문은 ' + pages + '쪽이에요. 표지의 책등은 이 쪽수로 셈해요(쪽수×0.0583+0.67mm).' : '표지 PDF는 본문을 한 번 만든 뒤에 만들 수 있어요(책등 폭을 아래에 직접 적어도 돼요).';
+      }
+      function btns() {
+        const off = printDirty(id) || st.busy || legacy(id) || !st.guides[id] && !!st.status[id] && !st.gerr;
+        const noSpine = !(Number(i.spine) > 0) && !pages;
+        return [pdfLink('본문 PDF 만들기', printUrl(id, 'body'), false, off), pdfLink('빠르게 보기(자리 맞춤 없이)', printUrl(id, 'body', '&fit=0'), true, off),
+          pdfLink('표지 PDF 만들기', printUrl(id, 'cover'), true, off || noSpine)];
+      }
+      const save = () => {
+        const nd = Object.assign({}, i, { spine: str(i.spine).replace(/[^\d.]/g, '').slice(0, 8), lines: Number(i.lines) });
+        run(async () => {
+          const r = await api.basePrintSave(id, nd);
+          st.print = Object.assign({}, st.print, { [id]: isObj(r && r.info) ? r.info : nd }); st.pf = null;
+        }, '제본용 책 정보를 저장했어요.');
+      };
+      kids.push(el('p', { class: 'hint' }, '크라운판 176×248mm, 내지 흑백, 재단 여백 3mm, 퍼플 판권 쪽으로 만들어요. 새 탭에서 쪽을 나눈 뒤 [PDF로 저장]을 눌러 받아요. 책 한 권이라 몇 분 걸려요.'));
+      kids.push(wrapBtns, hintEl);
+      kids.push(el('h2', null, '제본용 책 정보'),
+        inp('만든 날(발행일)', 'madeAt', 30, '비우면 PDF를 만드는 날'), inp('ISBN', 'isbn', 30, '예: 979-11-000000-0-0', 'numeric'),
+        area('표4 소개 글', 'blurb', 5, 500, '첫 줄은 크게, 줄을 바꾼 뒤의 글은 작게 보여요. 비우면 기본 소개 글이 들어가요.'),
+        inp('지은이', 'author', 60), area('지은이 소개(표2)', 'bio', 7, 600, '짧은 한 줄(이름)은 굵게, 줄을 바꾼 글은 문단으로 보여요. 비우면 표2를 비워 둬요.'),
+        area('만든 과정(표3)', 'process', 10, 800, "한 줄이 한 단계예요. '제목 | 설명'으로 쓰고, 줄 앞에 +를 붙이면 앞 단계와 나란히 서며, ※로 시작하면 아래 덧붙임 글이에요."),
+        sel('질문 밑 쓰는 줄', 'lines', [[0, '없음(읽는 책)'], [2, '두 줄'], [3, '세 줄']], Number),
+        inp('책등 폭(mm)', 'spine', 8, pages ? '비우면 쪽수로 셈해요(지금 ' + (Math.round((pages * 0.058333 + 0.666667) * 10) / 10) + 'mm)' : '비우면 본문 쪽수로 셈해요', 'decimal'),
+        sel('감수 전 표시', 'review', [['false', '넣지 않기'], ['true', '판권 쪽에 넣기']], v => v === 'true'),
+        sel('이 책을 읽는 법 쪽', 'guide', [['true', '넣기'], ['false', '넣지 않기']], v => v !== 'false'));
+      kids.push(el('div', { class: 'actions' }, saveBtn)); refreshBtns();
+      return el('div', { class: 'card aa-form' }, ...kids);
     }
 
     // ---- 내보내기: 서버에 있는 지금 판을 교재 파일 한 개로 받는다(종이책 원고·백업·다시 올리기에 쓴다) ----
@@ -440,6 +505,7 @@
         if (legacy(id)) kids.push(el('p', { class: 'hint' }, '과를 고치려면 먼저 위에서 정리해 주세요.'));
       }
       if (L.length && !legacy(id) && st.guides[id]) kids.push(el('button', { class: 'btn ghost wide', type: 'button', disabled: st.busy, onclick: () => lessonOp(id, 'add') }, '과 추가'));
+      if (s && x && !legacy(id)) kids.push(printCard(id));
       if (s) kids.push(el('div', { class: 'actions' }, el('button', { class: 'btn small ghost', type: 'button', disabled: st.busy, onclick: () => exportBook(id) }, '내려받기(교재 파일)')));
       kids.push(uploadCard());
       return kids;
@@ -447,7 +513,7 @@
     function build() {
       const head = UI.withInfo(el('h1', null, '교재'), ['디다코 기본 교재의 원본은 서버 한 곳이에요. 여기서 고치면 앱이 다음에 그 교재를 열 때부터 새 글을 보여요.',
         '공개·숨김, 책 정보와 과 이름, 과별 본문(질문·읽을 글)을 고치고, 교재 파일(.json)로 한꺼번에 올리거나 내려받아요.',
-        '질문·읽을 글의 개수를 늘리거나 줄이는 큰 고침, 새 교재 만들기, 제본용 PDF는 아직 앱이나 교재 파일로 해요.'], { label: '교재 도움말' });
+        '교재 안의 [종이책 만들기]에서 본문 PDF(제본용)와 표지 PDF를 만들고, 과 고치기 화면에서 그 과를 A4로 인쇄해요. 새 교재 만들기는 아직 앱이나 교재 파일로 해요.'], { label: '교재 도움말' });
       if (st.error) return [head, el('div', { class: 'card' }, el('p', { class: 'msg' }, st.error))];
       if (st.cur && !st.rows.concat(Object.keys(st.status)).length) st.cur = null;
       if (st.cur) return detail(st.cur);
