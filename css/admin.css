@@ -466,3 +466,21 @@ select.nw-pill { appearance: auto; }
 .bk > .ch-todos { margin: 4px 0 0; }
 .bk > .msg, .bk > .aa-err { margin: 12px 0 0; }
 .bk-upload { margin-top: 24px !important; }
+.bk-tabs { display: flex; gap: .5em; flex-wrap: wrap; margin: 12px 0 0; }
+.bk-qhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.bk-pills { display: flex; gap: .4em; margin: 0; }
+.bk-tools { display: flex; gap: 2px; flex-wrap: wrap; }
+.bk-tools .btn.small { padding-left: .6em; padding-right: .6em; }
+.bk-stage-head { display: flex; align-items: flex-end; gap: 10px; }
+.bk-stage-no { flex: none; width: 28px; height: 28px; margin-bottom: 4px; border-radius: 50%; background: var(--accent); color: var(--on-accent, #fff); font-weight: 700; font-size: .85em; display: flex; align-items: center; justify-content: center; }
+.bk-grow { flex: 1; min-width: 0; }
+.bk-grow .bk-f { margin: 0; }
+.bk-stage-add { margin-top: 14px; }
+.bk-end { margin-top: 14px; }
+.bk-pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+.bk-pv { overflow-wrap: anywhere; }
+.bk-pv h2, .bk-pv h4 { margin: .3em 0 0; }
+.bk-pv-stage > h3 { margin: 18px 0 0; font-size: 1em; color: var(--ink-2); }
+.bk-pv-stage > .card { margin-top: 10px; }
+.bk > .bk-bar { position: sticky; bottom: 0; margin: 14px -4px 0; padding: 10px 4px calc(10px + env(safe-area-inset-bottom)); background: var(--page); border-top: 1px solid var(--line); align-items: center; z-index: 2; }
+.bk > .bk-tabs + .card, .bk > .bk-tabs + section { margin-top: 12px; }
