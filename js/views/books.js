@@ -22,7 +22,8 @@
   // d: {rows, status} 또는 {error}. rows: didako_base_list의 줄, status: didako_base_guides_status의 { 교재 id: {lessons, chars, updatedAt} }
   function render(d) {
     const st = { rows: (d && d.rows) || [], status: (d && d.status) || {}, error: (d && d.error) || '', cur: null, lesson: null, guides: {}, gerr: '', work: null,
-      busy: false, err: '', note: '', ask: null, plan: null, results: null };
+      busy: false, err: '', note: '', ask: null, plan: null, results: null, tab: 'write', base: null, leave: false, pvLeader: false };
+    let qSerial = 0;
     const sec = el('section', { class: 'bk' });
     const redraw = () => { sec.replaceChildren(...build()); };
     const rowOf = id => st.rows.find(r => r && r.id === id) || null;
@@ -103,17 +104,25 @@
         el('div', { class: 'actions' }, el('button', { class: 'btn small', type: 'button', disabled: st.busy, onclick: save }, '책 정보 저장')));
     }
 
-    // ---- 과 고치기 ----
+    // ---- 과 고치기: 앱의 교재 만들기 과 편집과 같은 틀(쓰기/미리보기, 단계 카드, 질문·읽을 글 추가·복제·위아래·지우기)이다 ----
+    // 고친 것은 [저장]을 누를 때만 서버에 간다(글자와 단계·질문 구조 모두). 과 추가·복제·지우기는 누르면 바로 서버에 간다
+    const newQid = () => 'q' + Date.now().toString(36) + (++qSerial);
+    const newTriple = () => [['아버지', '이 본문에서 알 수 있는 하나님은 어떤 분이신가요?'], ['아들', '이 본문은 예수님을 어떻게 가리키나요?'], ['성령', '오늘 성령님은 나를 어디로 이끄시는 것 같나요?']].map(([who, t]) => ({ id: newQid(), who, t }));
+    const newGuide = () => ({ guide: '', stages: ['마음 열기', '말씀 관찰', '말씀 해석', '삶에 적용'].map(name => ({ name, qs: [] })), triple: newTriple() });
+    const metaOf = L => ({ name: str(L.name), ref: str(L.ref), intro: str(L.intro), body: str(L.body), wrap: str(L.wrap) });
+    const keepY = fn => { const y = window.scrollY; fn(); redraw(); window.scrollTo(0, y); };
     function openLesson(id, no) {
       const x = dataOf(id), L = x && (x.lessons || []).find(l => Number(l.no) === no) || {};
       const g = st.guides[id] && st.guides[id][String(no)];
-      st.lesson = no; st.err = ''; st.note = ''; st.ask = null;
-      st.work = { meta: { name: str(L.name), ref: str(L.ref), intro: str(L.intro), body: str(L.body), wrap: str(L.wrap) }, guide: g ? clone(g) : null };
+      st.lesson = no; st.err = ''; st.note = ''; st.ask = null; st.tab = 'write'; st.leave = false; st.pvLeader = false;
+      st.work = { meta: metaOf(L), guide: g ? clone(g) : null };
+      st.base = clone(st.work);
       redraw(); window.scrollTo(0, 0);
     }
+    const dirty = () => !!st.work && !same(st.work, st.base);
     function saveLesson(id, no) {
       const w = st.work, x = dataOf(id);
-      if (!w.meta.name.trim()) { st.err = '과 이름을 적어 주세요.'; st.note = ''; return redraw(); }
+      if (!w.meta.name.trim()) { st.err = '과 제목을 적어 주세요.'; st.note = ''; return redraw(); }
       const nd = clone(x), L = nd.lessons.find(l => Number(l.no) === no);
       Object.assign(L, { name: w.meta.name.trim(), ref: w.meta.ref.trim(), intro: w.meta.intro.trim(), body: w.meta.body.trim(), wrap: w.meta.wrap.trim() });
       const metaChanged = !same(nd, x);
@@ -129,58 +138,158 @@
         if (metaChanged) await api.baseSave(id, nd);
         await refresh();
         const g = st.guides[id] && st.guides[id][String(no)];
-        st.work = { meta: { name: str(w.meta.name).trim(), ref: w.meta.ref.trim(), intro: w.meta.intro.trim(), body: w.meta.body.trim(), wrap: w.meta.wrap.trim() }, guide: g ? clone(g) : null };
+        st.work = { meta: metaOf(nd.lessons.find(l => Number(l.no) === no) || {}), guide: g ? clone(g) : null };
+        st.base = clone(st.work);
       }, '저장했어요. 앱에서는 다음에 이 교재를 열 때부터 새 글이 보여요.');
     }
+    // 과 하나를 더하거나(끝에), 복제하거나, 마지막 과를 지운다. 책 줄과 본문 표를 함께 바꾼다
+    function lessonOp(id, kind, no) {
+      const x = dataOf(id), s0 = st.guides[id];
+      if (!x || !s0) { st.err = '본문을 받은 뒤에 할 수 있어요.'; return redraw(); }
+      const nd = clone(x), ng = clone(s0), last = Math.max(0, ...nd.lessons.map(l => Number(l.no)));
+      let go = null, msg = '';
+      if (kind === 'add' || kind === 'dup') {
+        if (last >= 999) { st.err = '과는 999번까지예요.'; return redraw(); }
+        const n = last + 1, src = nd.lessons.find(l => Number(l.no) === no);
+        const L = kind === 'dup' && src ? Object.assign(clone(src), { no: n, name: str(src.name) + ' (복사본)' }) : { no: n, name: '', ref: '', intro: '', body: '', wrap: '', date: '', state: 'upcoming' };
+        const g = kind === 'dup' && ng[String(no)] ? clone(ng[String(no)]) : newGuide();
+        g.stages.forEach(s => (s.qs || []).forEach(q => { q.id = newQid(); })); (g.triple || []).forEach(t => { t.id = newQid(); });
+        nd.lessons.push(L); ng[String(n)] = g; go = n; msg = kind === 'dup' ? '과를 복제했어요.' : '과를 더했어요. 제목을 적고 저장해 주세요.';
+      } else {
+        if (nd.lessons.length <= 1 || Number(no) !== last) { st.err = '마지막 과만 지울 수 있어요(번호가 비지 않게).'; st.note = ''; return redraw(); }
+        nd.lessons = nd.lessons.filter(l => Number(l.no) !== no); delete ng[String(no)]; msg = '과를 지웠어요.';
+      }
+      if (bytes(ng) > MAX || bytes(nd) > MAX) { st.err = '한 권이 너무 길어요(512KB까지).'; st.note = ''; return redraw(); }
+      run(async () => {
+        await api.baseGuidesSeed(id, ng); st.guides[id] = ng;
+        await api.baseSave(id, nd);
+        await refresh();
+        st.ask = null;
+        if (go != null) openLesson(id, go); else { st.lesson = null; st.work = null; }
+      }, msg);
+    }
+    // 단계·질문 구조 바꾸기(저장 전에는 화면에서만 바뀐다)
+    const sg = () => st.work.guide;
+    const qOp = (si, qi, act) => keepY(() => {
+      const s = sg().stages[si]; if (!s) return;
+      if (act === 'add') s.qs.push({ id: newQid(), t: '', sub: '', vs: [], lead: '' });
+      else if (act === 'read') s.qs.push({ id: newQid(), kind: 'read', h: '', t: '', vs: [] });
+      else {
+        const q = s.qs[qi]; if (!q) return;
+        if (act === 'dup') s.qs.splice(qi + 1, 0, Object.assign(clone(q), { id: newQid() }));
+        else if (act === 'del') s.qs.splice(qi, 1);
+        else { const t = qi + (act === 'up' ? -1 : 1); if (t < 0 || t >= s.qs.length) return; [s.qs[qi], s.qs[t]] = [s.qs[t], s.qs[qi]]; }
+      }
+    });
+    const stageOp = (si, act) => keepY(() => {
+      if (act === 'add') sg().stages.push({ name: '', qs: [] });
+      else if (act === 'del' && sg().stages.length > 1) sg().stages.splice(si, 1);
+    });
     const ta = (label, get, set, rows, max, help) => {
       const t = el('textarea', { class: 'field bk-ta', rows: String(rows), maxlength: String(max || 20000), 'aria-label': label, oninput: ev => set(ev.target.value) });
       t.value = get();
       return el('div', { class: 'bk-f' }, el('span', { class: 'label' }, label), t, help ? el('p', { class: 'hint' }, help) : null);
     };
-    const line = (label, get, set, max) => {
-      const t = el('input', { class: 'field', type: 'text', maxlength: String(max || 200), 'aria-label': label, autocomplete: 'off', oninput: ev => set(ev.target.value) });
+    const line = (label, get, set, max, ph) => {
+      const t = el('input', { class: 'field', type: 'text', maxlength: String(max || 200), placeholder: ph || null, 'aria-label': label, autocomplete: 'off', oninput: ev => set(ev.target.value) });
       t.value = get();
       return el('div', { class: 'bk-f' }, el('span', { class: 'label' }, label), t);
     };
-    // 질문 한 칸: 읽을 글(kind read)은 제목·글, 질문은 질문·덧붙임·인도자 도움·성경 구절(한 줄에 하나). 그림 칸은 그대로 둔다
-    function questionEd(q, i) {
-      const kids = [];
-      if (q.kind === 'read') {
-        kids.push(line('읽을 글 제목', () => str(q.h), v => { q.h = v; }, 100), ta('읽을 글', () => str(q.t), v => { q.t = v; }, 12, 12000));
+    const isRead = q => !!q && q.kind === 'read';
+    const qNo = (s, qi) => s.qs.slice(0, qi).filter(q => !isRead(q)).length + 1;
+    const vsLine = (q, label, ph) => line(label, () => (Array.isArray(q.vs) ? q.vs : []).join(', '), v => { q.vs = v.split(',').map(s => s.trim()).filter(Boolean).slice(0, 20); }, 300, ph);
+    function questionEd(s, si, q, qi) {
+      const tool = (act, label) => el('button', { class: 'btn ghost small', type: 'button', 'aria-label': label + ' ' + (qi + 1) + '번째', disabled: (act === 'up' && qi === 0) || (act === 'down' && qi === s.qs.length - 1), onclick: () => qOp(si, qi, act) }, label);
+      const kids = [el('div', { class: 'bk-qhead' }, el('p', { class: 'bk-pills' }, el('span', { class: 'own-tag' }, str(s.name) || '단계'), el('span', { class: 'own-tag' }, isRead(q) ? '읽을 글' : qNo(s, qi))),
+        el('div', { class: 'bk-tools' }, tool('up', '위로'), tool('down', '아래로'), tool('dup', '복제'), tool('del', '지우기')))];
+      if (isRead(q)) {
+        kids.push(line('제목 (선택)', () => str(q.h), v => { q.h = v; }, 100), ta('글', () => str(q.t), v => { q.t = v; }, 8, 12000),
+          el('p', { class: 'hint' }, '쓸 수 있는 꾸미기: **굵게**  *기울임*  ### 소제목  - 목록  > 인용  | 표 |'),
+          vsLine(q, '관련 구절 (선택)', '예: 요한복음 3:16'));
         if (Array.isArray(q.imgs) && q.imgs.length) kids.push(el('p', { class: 'hint' }, '그림 ' + q.imgs.length + '장이 붙어 있어요. 여기서는 바꿀 수 없고 그대로 유지돼요.'));
       } else {
-        kids.push(ta('질문', () => str(q.t), v => { q.t = v; }, 3, 1000), line('덧붙이는 말', () => str(q.sub), v => { q.sub = v; }, 300),
-          ta('인도자 도움', () => str(q.lead), v => { q.lead = v; }, 3, 1500), ta('성경 구절(한 줄에 하나)', () => (Array.isArray(q.vs) ? q.vs : []).join('\n'), v => { q.vs = v.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20); }, 2, 600));
+        kids.push(ta('질문', () => str(q.t), v => { q.t = v; }, 3, 1000), line('보조 설명', () => str(q.sub), v => { q.sub = v; }, 300),
+          vsLine(q, '관련 구절', '예: 요한복음 10:11, 이사야 5:1~2'), ta('모임장 해설', () => str(q.lead), v => { q.lead = v; }, 3, 1500));
       }
-      return el('div', { class: 'bk-q' }, el('p', { class: 'eyebrow' }, (q.kind === 'read' ? '읽을 글 ' : '질문 ') + (i + 1)), ...kids);
+      return el('div', { class: 'bk-q' }, ...kids);
     }
-    function lessonView(id, no) {
-      const w = st.work, kids = [];
-      const m = w.meta;
-      kids.push(el('button', { class: 'link bk-back', type: 'button', onclick: () => { st.lesson = null; st.work = null; st.err = ''; st.note = ''; redraw(); } }, '‹ ' + titleOf(id)));
-      kids.push(el('h1', null, no + '과 고치기'));
-      kids.push(el('div', { class: 'card aa-form' }, el('h2', null, '과 정보'),
-        line('과 이름', () => m.name, v => { m.name = v; }, 100), line('성경 장절', () => m.ref, v => { m.ref = v; }, 200),
-        ta('한 줄 소개', () => m.intro, v => { m.intro = v; }, 2, 300), ta('이번 과에서 읽는 내용', () => m.body, v => { m.body = v; }, 3, 1000), ta('다음 모임 전까지', () => m.wrap, v => { m.wrap = v; }, 2, 600)));
-      if (!w.guide) {
-        kids.push(el('div', { class: 'card' }, el('p', { class: 'msg' }, st.gerr || '이 과의 본문이 서버에 없어요. 교재 파일을 올리면 여기서 고칠 수 있어요.')));
-      } else {
+    function writeView(id, no) {
+      const w = st.work, m = w.meta, kids = [];
+      kids.push(el('div', { class: 'card aa-form' }, el('h2', null, '기본 정보'),
+        line('과 제목', () => m.name, v => { m.name = v; }, 100), line('본문 장절', () => m.ref, v => { m.ref = v; }, 200, '예: 요한복음 15:1~8'),
+        ta('소개', () => m.intro, v => { m.intro = v; }, 2, 300), ta('이번 과에서 읽는 내용', () => m.body, v => { m.body = v; }, 3, 1000)));
+      if (!w.guide) { kids.push(el('div', { class: 'card' }, el('p', { class: 'msg' }, st.gerr || '이 과의 본문이 서버에 없어요. 교재 파일을 올리면 여기서 고칠 수 있어요.'))); }
+      else {
         const g = w.guide;
-        kids.push(el('div', { class: 'card aa-form' }, el('h2', null, '인도자 안내'), ta('이 과를 이끄는 법', () => str(g.guide), v => { g.guide = v; }, 6, 4000)));
-        (Array.isArray(g.stages) ? g.stages : []).forEach((s, si) => {
-          kids.push(el('div', { class: 'card aa-form' }, el('h2', null, (si + 1) + '단계'), line('단계 이름', () => str(s.name), v => { s.name = v; }, 60),
-            ...(Array.isArray(s.qs) ? s.qs : []).map((q, qi) => questionEd(q, qi))));
+        kids.push(el('div', { class: 'card aa-form' }, el('h2', null, '전체 진행 안내'), ta('모임장에게 보이는 이 과 안내', () => str(g.guide), v => { g.guide = v; }, 5, 4000)));
+        g.stages.forEach((s, si) => {
+          kids.push(el('section', { class: 'card aa-form' }, el('div', { class: 'bk-stage-head' }, el('span', { class: 'bk-stage-no', 'aria-hidden': 'true' }, si + 1),
+            el('div', { class: 'bk-grow' }, line('단계 이름', () => str(s.name), v => { s.name = v; }, 60)),
+            g.stages.length > 1 ? el('button', { class: 'link quiet', type: 'button', 'aria-label': (si + 1) + '단계 지우기', onclick: () => stageOp(si, 'del') }, '단계 지우기') : null),
+            ...s.qs.map((q, qi) => questionEd(s, si, q, qi)),
+            el('div', { class: 'actions bk-stage-add' }, el('button', { class: 'btn ghost small', type: 'button', onclick: () => qOp(si, -1, 'add') }, '질문 추가'),
+              el('button', { class: 'btn ghost small', type: 'button', onclick: () => qOp(si, -1, 'read') }, '읽을 글 추가'))));
         });
+        kids.push(el('button', { class: 'btn ghost wide', type: 'button', onclick: () => stageOp(-1, 'add') }, '단계 추가'));
         if (Array.isArray(g.triple) && g.triple.length) {
           kids.push(el('div', { class: 'card aa-form' }, el('h2', null, '깊이 묵상하기'),
             ...g.triple.map((t, ti) => el('div', { class: 'bk-q' }, el('p', { class: 'eyebrow' }, str(t.who) || ('칸 ' + (ti + 1))), ta('질문', () => str(t.t), v => { t.t = v; }, 2, 600)))));
         }
-        kids.push(el('p', { class: 'hint' }, '질문·읽을 글의 개수와 순서는 여기서 바꾸지 않아요. 크게 바꾸려면 교재 파일을 올려 주세요.'));
+        kids.push(el('div', { class: 'card aa-form' }, ta('마무리 적용·기도 안내 (선택)', () => m.wrap, v => { m.wrap = v; }, 3, 600)));
       }
+      const last = Math.max(0, ...((dataOf(id) || {}).lessons || []).map(l => Number(l.no)));
+      kids.push(el('div', { class: 'actions bk-end' }, el('button', { class: 'btn ghost', type: 'button', disabled: st.busy || dirty() || !st.guides[id], onclick: () => lessonOp(id, 'dup', no) }, '이 과 복제'),
+        el('button', { class: 'btn ghost', type: 'button', disabled: st.busy || no !== last, onclick: () => { st.ask = { del: no }; redraw(); } }, '이 과 지우기')));
+      if (dirty()) kids.push(el('p', { class: 'hint' }, '복제는 저장한 뒤에 할 수 있어요.'));
+      if (no !== last) kids.push(el('p', { class: 'hint' }, '과 번호가 비지 않도록 마지막 과만 지울 수 있어요.'));
+      if (st.ask && st.ask.del === no) kids.push(el('div', { class: 'aa-link' }, el('p', { class: 'msg' }, '이 과를 지울까요? 되돌릴 수 없어요. 이 교재를 읽고 있는 공동체가 있으면 그 과가 비어 보일 수 있어요.'),
+        el('div', { class: 'actions' }, el('button', { class: 'btn small', type: 'button', disabled: st.busy, onclick: () => lessonOp(id, 'del', no) }, '지우기'),
+          el('button', { class: 'btn small ghost', type: 'button', onclick: () => { st.ask = null; redraw(); } }, '돌아가기'))));
+      return kids;
+    }
+    // 미리보기: 앱 화면의 차례(단계 → 질문·읽을 글 → 깊이 묵상하기 → 마무리)를 같은 순서로 보인다. 모임장 보기는 해설을 더한다
+    function previewView(id, no) {
+      const w = st.work, m = w.meta, g = w.guide, lead = st.pvLeader, kids = [];
+      kids.push(el('div', { class: 'bk-tabs', role: 'group', 'aria-label': '보는 사람' },
+        el('button', { class: 'btn small' + (lead ? ' ghost' : ''), type: 'button', 'aria-pressed': String(!lead), onclick: () => keepY(() => { st.pvLeader = false; }) }, '참여자가 보는 모습'),
+        el('button', { class: 'btn small' + (lead ? '' : ' ghost'), type: 'button', 'aria-pressed': String(lead), onclick: () => keepY(() => { st.pvLeader = true; }) }, '모임장이 보는 모습')));
+      kids.push(el('section', { class: 'card bk-pv' }, el('p', { class: 'hint' }, titleOf(id)), el('h2', null, '제' + no + '과 ' + (m.name || '(제목을 적어 주세요)')),
+        m.ref ? el('span', { class: 'own-tag' }, m.ref) : null, m.intro ? el('p', { class: 'hint' }, m.intro) : null));
+      if (!g) return kids.concat(el('div', { class: 'card' }, el('p', { class: 'msg' }, '이 과의 본문이 없어요.')));
+      if (lead && g.guide) kids.push(el('section', { class: 'card bk-pv' }, el('p', { class: 'label' }, '전체 진행 안내'), el('p', { class: 'bk-pre' }, g.guide)));
+      g.stages.filter(s => s.qs.length).forEach(s => {
+        const sec = el('section', { class: 'bk-pv-stage' }, el('h3', null, str(s.name) || '단계'));
+        s.qs.forEach((q, qi) => {
+          if (isRead(q)) sec.append(el('article', { class: 'card bk-pv' }, el('span', { class: 'own-tag' }, '읽을 글'), q.h ? el('h4', null, q.h) : null, Markdown.render(str(q.t)),
+            (q.vs || []).length ? el('p', { class: 'hint' }, q.vs.join(' · ')) : null));
+          else sec.append(el('article', { class: 'card bk-pv' }, el('p', { class: 'bk-pills' }, el('span', { class: 'own-tag' }, str(s.name) || '단계'), el('span', { class: 'own-tag' }, qNo(s, qi))),
+            el('h4', null, q.t || '(질문을 적어 주세요)'), q.sub ? el('p', { class: 'hint' }, q.sub) : null, (q.vs || []).length ? el('p', { class: 'hint' }, q.vs.join(' · ')) : null,
+            lead && q.lead ? el('div', { class: 'aa-link' }, el('p', { class: 'label' }, '모임장'), el('p', { class: 'bk-pre' }, q.lead)) : null));
+        });
+        kids.push(sec);
+      });
+      if ((g.triple || []).length) kids.push(el('section', { class: 'card bk-pv' }, el('p', { class: 'label' }, '깊이 묵상하기'), ...g.triple.map(t => el('div', { class: 'bk-q' }, el('b', null, str(t.who)), el('p', null, str(t.t))))));
+      if (m.wrap) kids.push(el('section', { class: 'card bk-pv' }, el('p', { class: 'label' }, '마무리 적용·기도 안내'), el('p', { class: 'bk-pre' }, m.wrap)));
+      kids.push(el('p', { class: 'hint' }, '실제 앱에서는 글꼴과 색이 조금 달라 보일 수 있어요. 표(| 표 |)는 여기서는 글자로 보여요.'));
+      return kids;
+    }
+    function lessonView(id, no) {
+      const kids = [];
+      const leave = () => { st.lesson = null; st.work = null; st.base = null; st.err = ''; st.note = ''; st.leave = false; st.ask = null; redraw(); window.scrollTo(0, 0); };
+      kids.push(el('button', { class: 'link bk-back', type: 'button', onclick: () => { if (dirty()) { st.leave = true; redraw(); } else leave(); } }, '‹ ' + titleOf(id)));
+      kids.push(el('h1', null, '제' + no + '과 편집'));
+      kids.push(el('p', { class: 'hint' }, '성경 본문은 붙여 넣지 말고 장절만 적어 주세요. [저장]을 누르면 서버에 올라가요.'));
+      kids.push(el('div', { class: 'bk-tabs', role: 'group', 'aria-label': '편집 방식' },
+        el('button', { class: 'btn small' + (st.tab === 'write' ? '' : ' ghost'), type: 'button', 'aria-pressed': String(st.tab === 'write'), onclick: () => keepY(() => { st.tab = 'write'; }) }, '쓰기'),
+        el('button', { class: 'btn small' + (st.tab === 'preview' ? '' : ' ghost'), type: 'button', 'aria-pressed': String(st.tab === 'preview'), onclick: () => keepY(() => { st.tab = 'preview'; }) }, '미리보기')));
+      kids.push(...(st.tab === 'preview' ? previewView(id, no) : writeView(id, no)));
+      if (st.leave) kids.push(el('div', { class: 'aa-link' }, el('p', { class: 'msg' }, '저장하지 않은 고침이 있어요. 그래도 목록으로 나갈까요?'),
+        el('div', { class: 'actions' }, el('button', { class: 'btn small', type: 'button', onclick: leave }, '저장하지 않고 나가기'), el('button', { class: 'btn small ghost', type: 'button', onclick: () => { st.leave = false; redraw(); } }, '계속 고치기'))));
       if (st.note) kids.push(el('p', { class: 'msg', role: 'status' }, st.note));
       if (st.err) kids.push(el('p', { class: 'aa-err', role: 'alert' }, st.err));
       kids.push(el('div', { class: 'bk-bar' }, el('button', { class: 'btn', type: 'button', disabled: st.busy, onclick: () => saveLesson(id, no) }, st.busy ? '저장하는 중이에요' : '저장'),
-        el('button', { class: 'btn ghost', type: 'button', disabled: st.busy, onclick: () => { st.lesson = null; st.work = null; st.err = ''; st.note = ''; redraw(); } }, '목록으로')));
+        el('button', { class: 'btn ghost', type: 'button', disabled: st.busy, onclick: () => { if (dirty()) { st.leave = true; redraw(); } else leave(); } }, '목록으로'),
+        dirty() ? el('span', { class: 'hint' }, '저장하지 않은 고침이 있어요') : null));
       return kids;
     }
 
@@ -330,6 +439,7 @@
             el('button', { class: 'btn small ghost', type: 'button', disabled: st.busy || legacy(id) || (!!s && !st.guides[id] && !st.gerr), onclick: () => openLesson(id, Number(l.no)) }, '고치기'))))));
         if (legacy(id)) kids.push(el('p', { class: 'hint' }, '과를 고치려면 먼저 위에서 정리해 주세요.'));
       }
+      if (L.length && !legacy(id) && st.guides[id]) kids.push(el('button', { class: 'btn ghost wide', type: 'button', disabled: st.busy, onclick: () => lessonOp(id, 'add') }, '과 추가'));
       if (s) kids.push(el('div', { class: 'actions' }, el('button', { class: 'btn small ghost', type: 'button', disabled: st.busy, onclick: () => exportBook(id) }, '내려받기(교재 파일)')));
       kids.push(uploadCard());
       return kids;
