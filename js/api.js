@@ -167,6 +167,9 @@
     baseGuidesSeed: (id, guides) => rpc('didako_base_guides_seed', { p_book: id, p_guides: guides }),
     baseSave: (id, data) => rpc('didako_base_save', { p_book: id, p_data: data }),
     baseHide: (id, on) => rpc('didako_base_hide', { p_book: id, p_on: !!on }),
+    // 제본용 책 정보(gbs 서버 032·033): 펴낸 곳·ISBN·소개 글·책등 폭 등. 교재 PDF를 만들 때 쓴다. 앱 관리자만 읽고 쓴다
+    basePrintList: () => rpc('didako_base_print_list'),
+    basePrintSave: (id, info) => rpc('didako_base_print_save', { p_book: id, p_info: info }),
     // 서버 SQL 준비 상태 점검. 이미 쓰는 읽기 함수를 하나씩 불러 보고 'ok'(있음)·'missing'(없음)·'unknown'(확인 못 함)만 돌려준다. 아무것도 바꾸지 않는다
     async serverCheck() {
       const need = (ok) => { if (!ok) throw fail('sql', ''); };
