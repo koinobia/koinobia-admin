@@ -121,7 +121,7 @@
   let lastMissing = 0;
   async function paginate(memo, figW, figSwap) {
     $('#stage').replaceChildren(); $('#src').replaceChildren();
-    const r = BP.body(Object.assign(common(hasSym ? symUrl : ''), { lessons, md: PrintMd.mdHtml, imgBase: abs('img/print/bw/'), memo, today: new Date(), purple: purple(), figW, figSwap, appendix }));
+    const r = BP.body(Object.assign(common(hasSym ? symUrl : ''), { lessons, md: PrintMd.mdHtml, imgBase: abs('img/print/bw/'), memo, today: new Date(), purple: purple(), figW, figSwap, aip: appendix ? 'bw' : 'none' }));
     const css = addStyle(r.css);
     $('#src').innerHTML = r.html;
     lastMissing = await settle($('#src'));
