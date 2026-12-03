@@ -574,6 +574,16 @@
           else bkRows.push({ id: a.p_book, data: null, hidden: a.p_on === true, removed: false, updatedAt: bkNow() });
           return ok({ ok: true, hidden: a.p_on === true });
         }
+        if (name === 'didako_base_delete') {
+          bkBook(a);
+          if (q.has('bkinuse')) throw bad('읽고 있는 공동체가 있어 지울 수 없어요. 숨겨 주세요.');
+          const k = bkRows.findIndex(x => x.id === a.p_book);
+          if (/^db/.test(a.p_book)) { if (k >= 0) bkRows.splice(k, 1); }
+          else if (k >= 0) Object.assign(bkRows[k], { data: null, hidden: false, removed: true, updatedAt: bkNow() });
+          else bkRows.push({ id: a.p_book, data: null, hidden: false, removed: true, updatedAt: bkNow() });
+          putLog('base-delete', a.p_book);
+          return ok({ ok: true });
+        }
         if (name === 'admin_church_list') return ok(cList());
         if (name === 'admin_setting_list') return ok(sList());
         if (name === 'admin_log_list') return ok({ items: JSON.parse(JSON.stringify(logs.slice(0, Math.min(200, Number(a.p_limit) || 50)))) });

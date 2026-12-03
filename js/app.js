@@ -211,7 +211,8 @@
   async function boot() {
     api.onSlow(() => { const l = root.querySelector('.loading'); if (l) l.textContent = '서버를 깨우는 중이에요. 처음에는 20초쯤 걸릴 수 있어요…'; });
     api.onSignedOut(() => { if (!window.AdminDemo) showLogin(); });
-    window.addEventListener('hashchange', () => { if (S.admin) showShell(); });
+    // 교재 화면 안에서만 주소가 바뀌면(#/books/…) 교재 화면이 직접 옮겨 간다. 쓰던 과를 다시 받지 않는다
+    window.addEventListener('hashchange', () => { if (!S.admin) return; if (curKey() === 'books' && Views.books && Views.books.onHash && Views.books.onHash()) return; showShell(); });
     setInterval(refreshQuiet, EVERY);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.last > 60000) refreshQuiet(); });
     const back = await api.init();
