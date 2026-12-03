@@ -1,7 +1,7 @@
 /* 교재 PDF 쪽(print.html). 관리자 사이트 [교재]에서 새 탭으로 열고, 서버에서 책을 받아 종이책 쪽으로 나눈 뒤
    브라우저 인쇄 창의 'PDF로 저장'으로 받는다. 서버 부르기는 api.js만 쓴다.
-   주소: print.html?book=<교재 id>&kind=body | cover | lesson [&no=<과>] [&who=member|leader] [&fit=0]
-   - body: 본문 PDF(제본용). 퍼플 규격(크라운판 176x248mm, 내지 흑백, 재단 여백 3mm). 4의 배수 쪽으로 맞추고, 빈자리가 큰 쪽은 그림을 줄이거나 옮겨 맞춘다
+   주소: print.html?book=<교재 id>&kind=body | cover | lesson [&no=<과>] [&who=member|leader] [&fit=0] [&appendix=0]
+   - body: 본문 PDF(제본용). 퍼플 규격(크라운판 176x248mm, 내지 흑백, 재단 여백 3mm). 맨 끝에 부록 '제작 과정' 한 쪽(&appendix=0이면 뺀다). 4의 배수 쪽으로 맞추고, 빈자리가 큰 쪽은 그림을 줄이거나 옮겨 맞춘다
    - cover: 표지 PDF. 바깥(뒤표지·책등·앞표지)과 안쪽(표2·표3)을 따로 저장한다. 책등은 본문 쪽수로 셈한다
    - lesson: 과 한 장 인쇄(A4). 참여자판(답 쓰는 줄)과 모임장판(진행 안내·해설)
    글자는 모두 esc를 거친 HTML로 만든다(js/print/md.js, js/print/book-print.js). */
@@ -10,7 +10,7 @@
   const msg = t => { $('#msg').textContent = t; };
   const q = new URLSearchParams(location.search);
   const id = q.get('book') || '', kind = ['body', 'cover', 'lesson'].includes(q.get('kind')) ? q.get('kind') : 'body';
-  const lessonNo = Number(q.get('no')) || 0, who = q.get('who') === 'leader' ? 'leader' : 'member', fit = q.get('fit') !== '0';
+  const lessonNo = Number(q.get('no')) || 0, who = q.get('who') === 'leader' ? 'leader' : 'member', fit = q.get('fit') !== '0', appendix = q.get('appendix') !== '0';
   const PAGES_KEY = 'koinobia-admin-print-pages';
   const esc = PrintMd.esc, BP = window.DidakoBookPrint;
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -121,7 +121,7 @@
   let lastMissing = 0;
   async function paginate(memo, figW, figSwap) {
     $('#stage').replaceChildren(); $('#src').replaceChildren();
-    const r = BP.body(Object.assign(common(hasSym ? symUrl : ''), { lessons, md: PrintMd.mdHtml, imgBase: abs('img/print/bw/'), memo, today: new Date(), purple: purple(), figW, figSwap }));
+    const r = BP.body(Object.assign(common(hasSym ? symUrl : ''), { lessons, md: PrintMd.mdHtml, imgBase: abs('img/print/bw/'), memo, today: new Date(), purple: purple(), figW, figSwap, appendix }));
     const css = addStyle(r.css);
     $('#src').innerHTML = r.html;
     lastMissing = await settle($('#src'));
@@ -129,7 +129,7 @@
     $('#src').replaceChildren(); css.remove();
     return flow.total;
   }
-  // 4의 배수 쪽으로 맞춘다(모자란 만큼 끝에 메모 쪽을 더한다)
+  // 4의 배수 쪽으로 맞춘다(모자란 만큼 메모 쪽을 더한다. 메모 쪽은 부록(제작 과정) 앞에 들어가 부록이 늘 마지막 쪽이다)
   async function paginateFour(figW, figSwap) {
     let n = await paginate(0, figW, figSwap);
     if (n % 4) { msg(n + '쪽이에요. 4의 배수로 맞추려고 메모 쪽을 더하는 중이에요…'); n = await paginate((4 - n % 4) % 4, figW, figSwap); }
