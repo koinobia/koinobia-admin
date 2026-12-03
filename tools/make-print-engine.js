@@ -1,5 +1,6 @@
 // 교재 PDF 엔진 만들기(2026-12-02). 디다코(gbs 저장소) community/book-print.js를 퍼플(교보문고 바로출판POD) 규격에 맞게 바꿔
 // js/print/book-print.js로 내보낸다. 규격: 크라운판 176x248mm, 내지 흑백, 재단 여백 3mm, 퍼플 판권 쪽, 앞표지만 퍼플 로고.
+// 부록(제작 과정) 쪽은 tools/print-engine-appendix.js가 끼워 넣는다.
 // 사용: node tools/make-print-engine.js <gbs 폴더>   (설정 값은 tools/print-engine-config.json)
 // 바꿀 자리를 못 찾으면 멈춘다(원본 book-print.js가 바뀌어 규격 고침이 어긋나는 것을 막으려는 것이다).
 const fs = require('fs'), path = require('path');
@@ -43,6 +44,8 @@ if (BW) {
 .tp .sym { width: auto; height: auto; max-width: 78mm; max-height: 62mm; margin: 14mm auto 0; }
 `)};\nconst PAGE =`);
 }
+// 부록 "제작 과정"(2026-12-03): 본문 맨 끝 쪽. 글·순서도는 tools/print-engine-appendix.js 한 곳에 있다
+require('./print-engine-appendix.js').apply(sub, BW);
 const a = bp.indexOf('const rightsLines = ['), b = bp.indexOf("].join('');", a) + "].join('');".length;
 if (a < 0 || b < a) throw new Error('rightsLines 못 찾음');
 bp = bp.slice(0, a) + `const pr = opts.purple || {};
