@@ -598,12 +598,12 @@
     }
 
     // ======================= 교재 화면 =======================
-    // 표지 그림: 디다코 기본 교재는 앞표지 그림의 작은 판(img/books/)이 있다. 없으면 표지 이름만 적은 빈 표지
+    // 표지 그림: 디다코 기본 교재는 앱 목록과 같은 앞표지(제목이 그림 안에 있다)의 작은 판(img/books/<id>.webp, 앱 img/book-covers/에서 만든다)이 있다. 없으면 표지 이름만 적은 빈 표지
     function cover(id, big) {
       const x = dataOf(id) || {}, name = str(x.coverName || x.title || id);
       const box = el('span', { class: 'bk-cover' + (big ? ' big' : ''), 'aria-hidden': 'true' });
       const ph = () => el('span', { class: 'bk-cover-ph' }, name);
-      const img = el('img', { src: 'img/books/' + id + '.jpg', alt: '', loading: 'lazy' });
+      const img = el('img', { src: 'img/books/' + id + '.webp', alt: '', loading: 'lazy' });
       img.addEventListener('error', () => img.replaceWith(ph()));
       box.append(img);
       return box;
