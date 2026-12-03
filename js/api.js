@@ -167,6 +167,8 @@
     baseGuidesSeed: (id, guides) => rpc('didako_base_guides_seed', { p_book: id, p_guides: guides }),
     baseSave: (id, data) => rpc('didako_base_save', { p_book: id, p_data: data }),
     baseHide: (id, on) => rpc('didako_base_hide', { p_book: id, p_on: !!on }),
+    // 교재 지우기(gbs 007). 읽고 있는 공동체가 있으면 서버가 막는다. 앱 파일에 든 교재는 지운 표시(removed)만 남는다
+    baseDelete: id => rpc('didako_base_delete', { p_book: id }),
     // 제본용 책 정보(gbs 서버 032·033): 펴낸 곳·ISBN·소개 글·책등 폭 등. 교재 PDF를 만들 때 쓴다. 앱 관리자만 읽고 쓴다
     basePrintList: () => rpc('didako_base_print_list'),
     basePrintSave: (id, info) => rpc('didako_base_print_save', { p_book: id, p_info: info }),
