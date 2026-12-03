@@ -1,6 +1,6 @@
 // 교재 PDF 엔진 만들기(2026-12-02). 디다코(gbs 저장소) community/book-print.js를 퍼플(교보문고 바로출판POD) 규격에 맞게 바꿔
 // js/print/book-print.js로 내보낸다. 규격: 크라운판 176x248mm, 내지 흑백, 재단 여백 3mm, 퍼플 판권 쪽, 앞표지만 퍼플 로고.
-// 부록(제작 과정) 쪽은 tools/print-engine-appendix.js가 끼워 넣는다.
+// 부록(제작 과정) 쪽은 gbs 원본(community/book-print.js의 aiPageHtml)이 만든다. 이 사이트는 opts.aip를 'bw'로 불러 흑백판을 넣는다(print-page.js).
 // 사용: node tools/make-print-engine.js <gbs 폴더>   (설정 값은 tools/print-engine-config.json)
 // 바꿀 자리를 못 찾으면 멈춘다(원본 book-print.js가 바뀌어 규격 고침이 어긋나는 것을 막으려는 것이다).
 const fs = require('fs'), path = require('path');
@@ -29,7 +29,7 @@ sub('<figure style="--r:${(img.w / img.h).toFixed(4)}">', '<figure data-fi="${fi
 sub("return out.join('');", "return ((h) => (opts.figSwap || []).reduce((s, k) => s.replace(new RegExp('(<figure data-fi=\"' + k + '\"[\\\\s\\\\S]*?</figure>)(<p[\\\\s\\\\S]*?</p>)'), '$2$1'), h))(out.join(''));");
 sub('.notes { break-inside: avoid; margin-top: 8mm; padding-top: 3mm;', '.notes { break-inside: avoid; margin-top: 4mm; padding-top: 2mm;');   // 각주가 홀로 다음 쪽으로 넘어가는 일을 줄이려고 위 간격을 줄인다(2026-12-02)
 sub('let anyNotes = false, anyTriple = false;', 'let anyNotes = false, anyTriple = false, figN = 0;');
-sub('html: `${front}${toc}${guide}${lessonsHtml}${memoHtml}`', 'html: `${(f => { const p = f.split(\'<section class="front\').slice(1).map(x => \'<section class="front\' + x); return [p[0], p[2], p[1]].join(\'\'); })(front)}${toc}${guide}${lessonsHtml}${memoHtml}`');
+sub('html: `${front}${toc}${guide}${lessonsHtml}${memoHtml}${aiHtml}`', 'html: `${(f => { const p = f.split(\'<section class="front\').slice(1).map(x => \'<section class="front\' + x); return [p[0], p[2], p[1]].join(\'\'); })(front)}${toc}${guide}${lessonsHtml}${memoHtml}${aiHtml}`');
 if (BW) {
   // 내지 흑백(2026-12-02, 사용자): 글·선·바탕의 색을 같은 밝기의 회색으로 바꾸고, 색으로 구분하던 부분(작은 제목, 강조 줄, 표 머리, 마무리 상자)은 검정·회색 + 굵기·테두리로 구분한다
   sub('return { css, html:', `return { css: ((s) => s.replace(/#([0-9a-fA-F]{6})\\b/g, (m, h) => { const v = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)), y = Math.round(.299 * v[0] + .587 * v[1] + .114 * v[2]); return '#' + y.toString(16).padStart(2, '0').repeat(3); }))(css) + BW_CSS, html:`);
@@ -44,8 +44,6 @@ if (BW) {
 .tp .sym { width: auto; height: auto; max-width: 78mm; max-height: 62mm; margin: 14mm auto 0; }
 `)};\nconst PAGE =`);
 }
-// 부록 "제작 과정"(2026-12-03): 본문 맨 끝 쪽. 글·순서도는 tools/print-engine-appendix.js 한 곳에 있다
-require('./print-engine-appendix.js').apply(sub, BW);
 const a = bp.indexOf('const rightsLines = ['), b = bp.indexOf("].join('');", a) + "].join('');".length;
 if (a < 0 || b < a) throw new Error('rightsLines 못 찾음');
 bp = bp.slice(0, a) + `const pr = opts.purple || {};
