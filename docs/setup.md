@@ -2,7 +2,7 @@
 
 서버는 pray-for의 Supabase다. 아래를 순서대로 한다.
 
-1. **GitHub Pages·DNS**: 그대로다(저장소 Settings > Pages > Source `main`, 폴더 `/ (root)`, 가비아 `CNAME` 레코드 호스트 `admin` 값 `kwjgl.github.io.`, 반영되면 "Enforce HTTPS"). 저장소는 공개로 둔다. 사용자 지정 도메인은 `CNAME` 파일이 잡아 준다.
+1. **GitHub Pages·DNS**: 그대로다(저장소 Settings > Pages > Source `main`, 폴더 `/ (root)`, 가비아 `CNAME` 레코드 호스트 `admin` 값 `koinobia.github.io.`, 반영되면 "Enforce HTTPS"). 저장소는 공개로 둔다. 사용자 지정 도메인은 `CNAME` 파일이 잡아 준다.
 2. **036·037 넣기**: pray-for 저장소 `supabase/036_admin_ops.sql`을 Supabase 콘솔 SQL Editor에서 실행하고, 맨 끝 확인 줄이 모두 `true`인지 본다. 이어서 `supabase/037_admin_usage_insights.sql`도 같게 한다. 036이 없으면 오늘·교회·공동체 신고가, 037이 없으면 이용 통계의 고착도·새로 온 사람·사용 빈도·머문 시간 카드가 "서버 SQL이 아직 없어요"를 보여 준다(그것도 정상 동작이다).
 3. **Redirect URL 더하기**: Supabase 콘솔 > Authentication > URL Configuration > Redirect URLs에 `https://admin.koinobia.com/**`를 더한다(코이데가 `https://koide.koinobia.com/app/**`를 쓰는 것과 같은 방식). 카카오·구글·애플 개발자 콘솔에서 새로 할 일은 없다.
 4. **로그인 확인**: `https://admin.koinobia.com/`에서 코이데에서 쓰던 방법으로 로그인한다. 오늘 화면이 뜨면 된다. 다 쓰면 로그아웃한다(공용 컴퓨터에서는 꼭).
