@@ -19,16 +19,26 @@
   const err = (code, message, status) => Object.assign(new Error(message), { code, message, status });
   // 교회 신청(HTML이 든 이름은 글자로만 보이는지 보려고 일부러 넣었다)
   const applies = mode === 'empty' ? [] : [
-    { id: 'a1', status: '대기', at: '11월 19일', region: '가상시 가나구', name: '<b>은혜</b>교회', denom: '예시교단', pastor: '<i>김예시</i> 목사', contact: '010-0000-0001', size: '30명쯤', site: 'https://example.com/eunhye', reason: '', dup: 1, sameChurch: false, inChurch: false, churchId: null },
-    { id: 'a2', status: '대기', at: '11월 18일', region: '가상시 나다구', name: '샘물교회', denom: '', pastor: '이예시 목사', contact: 'pastor@example.com', size: '', site: 'javascript:alert(1)', reason: '', dup: 0, sameChurch: true, inChurch: false, churchId: null },
-    { id: 'a3', status: '대기', at: '11월 17일', region: '', name: '새벽빛교회', denom: '예시교단', pastor: '박예시 목사', contact: '02-000-0003', size: '10명 안팎', site: '', reason: '', dup: 0, sameChurch: false, inChurch: true, churchId: null },
-    { id: 'a4', status: '만듦', at: '11월 10일', region: '가상시', name: '소망교회', denom: '예시교단', pastor: '최예시 목사', contact: '010-0000-0004', size: '50명', site: '', reason: '', dup: 0, sameChurch: false, inChurch: false, churchId: 'c-demo-4' },
-    { id: 'a5', status: '거절', at: '11월 5일', region: '', name: '시험교회', denom: '', pastor: '정예시', contact: '', size: '', site: '', reason: '신청 정보를 확인할 수 없었어요', dup: 0, sameChurch: false, inChurch: false, churchId: null }
+    { id: 'a1', status: '대기', at: '11월 19일', region: '가상시 가나구', app: 'koide', uid: 'a4000000-0000-4000-8000-000000000004', name: '<b>은혜</b>교회', denom: '예시교단', pastor: '<i>김예시</i> 목사', contact: '010-0000-0001', size: '30명쯤', site: 'https://example.com/eunhye', reason: '', dup: 1, sameChurch: false, inChurch: false, churchId: null },
+    { id: 'a2', status: '대기', at: '11월 18일', region: '가상시 나다구', app: 'didako', uid: 'a5000000-0000-4000-8000-000000000005', name: '샘물교회', denom: '', pastor: '이예시 목사', contact: 'pastor@example.com', size: '', site: 'javascript:alert(1)', reason: '', dup: 0, sameChurch: true, inChurch: false, churchId: null },
+    { id: 'a3', status: '대기', at: '11월 17일', region: '', app: 'koide', uid: 'a3000000-0000-4000-8000-000000000003', name: '새벽빛교회', denom: '예시교단', pastor: '박예시 목사', contact: '02-000-0003', size: '10명 안팎', site: '', reason: '', dup: 0, sameChurch: false, inChurch: true, churchId: null },
+    { id: 'a4', status: '만듦', at: '11월 10일', region: '가상시', app: 'koide', uid: 'a2000000-0000-4000-8000-000000000002', name: '소망교회', denom: '예시교단', pastor: '최예시 목사', contact: '010-0000-0004', size: '50명', site: '', reason: '', dup: 0, sameChurch: false, inChurch: false, churchId: 'c-demo-4' },
+    { id: 'a5', status: '거절', at: '11월 5일', region: '', app: 'koide', uid: 'a6000000-0000-4000-8000-000000000006', name: '시험교회', denom: '', pastor: '정예시', contact: '', size: '', site: '', reason: '신청 정보를 확인할 수 없었어요', dup: 0, sameChurch: false, inChurch: false, churchId: null }
   ];
   const usedCodes = ['KOIDE1', 'SAMPLE'];
   const rank = { '대기': 0, '만듦': 1, '거절': 2 };
   const applyList = () => ({ open: 'on', items: JSON.parse(JSON.stringify(applies.slice().sort((a, b) => rank[a.status] - rank[b.status]))) });
   const bad = m => err('P0001', 'bad: ' + m, 400);
+  // 만든 교회의 관리자로 신청한 계정을 정한다. 성공하면 ''(신청 줄도 지운다), 못 하면 이유를 돌려준다(서버 052와 같은 규칙)
+  const demoGive = it => {
+    const ac = accts.find(x => x.uid === it.uid);
+    if (!ac) return '신청한 계정을 찾지 못했어요.';
+    if (ac.church && ac.church !== it.churchId) return '이 계정은 다른 교회에 들어가 있어요. 그 교회에서 나온 뒤에 지정해 주세요.';
+    if (!ac.church) ac.church = it.churchId;
+    ac.roles.push({ app: it.app, admin_id: 'r-demo-' + Date.now(), scope: '전체', church_id: it.churchId });
+    applies.splice(applies.indexOf(it), 1);
+    return '';
+  };
   const find = id => applies.find(a => a.id === id && a.status === '대기') || (() => { throw bad('신청을 찾을 수 없어요.'); })();
   // 교회 목록·스위치·운영 기록(이름은 지어낸 것, HTML이 든 이름은 글자로만 보이는지 보려는 것)
   const dayStr = n => { const d = new Date(Date.now() + n * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -70,6 +80,8 @@
     const o = JSON.parse(JSON.stringify(a));
     const c = churches.find(x => x.id === a.church);
     o.church = c ? { id: c.id, name: c.name, status: c.status } : null;
+    const ap = applies.find(x => x.uid === a.uid && (x.status === '대기' || x.status === '만듦'));
+    o.apply = ap ? { status: ap.status, name: ap.name, app: ap.app, church_id: ap.churchId, at: ap.at } : null;
     o.roles.forEach(r => { const rc = churches.find(x => x.id === r.church_id); r.church_name = rc ? rc.name : ''; });
     return o;
   };
@@ -506,7 +518,15 @@
           if (d.length < 1 || d.length > 12) throw bad('부서 이름은 1~12자로 적어 주세요.');
           if (usedCodes.includes(c)) throw bad('이미 쓰는 코드예요.');
           usedCodes.push(c); it.status = '만듦'; it.churchId = addChurch(n, '교회', c).id;
-          return ok(Object.assign(applyList(), { made: { churchId: it.churchId, code: c } }));
+          const g = demoGive(it);
+          return ok(Object.assign(applyList(), { made: { churchId: it.churchId, code: c, admin: g === '', adminMsg: g, app: it.app } }));
+        }
+        if (name === 'church_apply_give_admin') {
+          const it = applies.find(x => x.id === a.p_id && x.status === '만듦');
+          if (!it) throw bad('만들어진 신청을 찾지 못했어요.');
+          const g = demoGive(it);
+          if (g) throw bad(g);
+          return ok(applyList());
         }
         if (name === 'church_apply_reject') {
           const it = find(a.p_id), r = String(a.p_reason || '');
@@ -647,7 +667,7 @@
         if (name === 'admin_account_list') {
           const t = String(a.p_q || '').trim().toLowerCase();
           if (t && t.length < 2) throw bad('두 글자 이상 써 주세요.');
-          const hit = x => !t || x.email.toLowerCase().includes(t) || x.uid === t || (acctOut(x).church && String(acctOut(x).church.name).toLowerCase().includes(t));
+          const hit = x => !t || x.email.toLowerCase().includes(t) || x.uid === t || (acctOut(x).church && String(acctOut(x).church.name).toLowerCase().includes(t)) || (acctOut(x).apply && String(acctOut(x).apply.name).toLowerCase().includes(t));
           const all = accts.filter(hit).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
           const lim = Math.min(100, Math.max(1, Number(a.p_limit) || 30)), off = Math.max(0, Number(a.p_offset) || 0);
           return ok({ total: all.length, items: all.slice(off, off + lim).map(acctOut) });

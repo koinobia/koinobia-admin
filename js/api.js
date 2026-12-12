@@ -140,6 +140,7 @@
     applyList: () => rpc('church_apply_admin_list'),
     applyMake: (id, name, code, dept) => rpc('church_apply_make', { p_id: id, p_name: name, p_code: code, p_dept: dept }),
     applyReject: (id, reason) => rpc('church_apply_reject', { p_id: id, p_reason: reason || '' }),
+    applyGiveAdmin: id => rpc('church_apply_give_admin', { p_id: id }),
     // 교회 목록·스위치(036). 사람 이름·계정 번호는 오지 않는다
     churchList: () => rpc('admin_church_list'),
     churchCreate: (name, kind, code, dept) => rpc('admin_church_create', { p_name: name, p_kind: kind, p_code: code, p_dept: dept }),

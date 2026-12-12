@@ -23,6 +23,11 @@
     return n <= 0 ? '오늘' : n === 1 ? '어제' : n + '일 전';
   }
 
+  // 교회 신청 한 줄: 교회 이름, 앱, 신청한 날, 상태만(연락처·목사님 이름은 서버가 주지 않는다)
+  function applyText(x) {
+    return String(x.name || '') + ' (' + (APP[x.app] || '앱') + ', ' + String(x.at || '') + ' 신청, ' + (x.status === '만듦' ? '교회는 만들어짐' : '기다리는 중') + ')';
+  }
+
   function tiles(rows) {
     return el('dl', { class: 'ac-tiles' + (rows.length % 4 ? ' c3' : '') }, ...rows.map(r => el('div', null, el('dt', null, r[0]), el('dd', null, String(r[1])))));
   }
@@ -56,6 +61,9 @@
     const mine = acct.church && acct.church.id ? acct.church : null;
     const appSel = el('select', { class: 'field', 'aria-label': '앱' }, el('option', { value: 'koide' }, '코이데'), el('option', { value: 'didako' }, '디다코'));
     const chSel = el('select', { class: 'field', 'aria-label': '교회' }, ...open.map(c => el('option', { value: c.id }, String(c.name))));
+    // 이 계정이 낸 교회 신청이 있으면 그 앱과 그 교회를 먼저 골라 둔다(사람이 이메일 조각으로 고르다 틀리지 않게)
+    if (acct.apply && APP[acct.apply.app]) appSel.value = acct.apply.app;
+    if (!mine && acct.apply && acct.apply.church_id && open.some(c => c.id === acct.apply.church_id)) chSel.value = acct.apply.church_id;
     const nameInp = el('input', { class: 'field', type: 'text', maxlength: '20', autocomplete: 'off', placeholder: '교회 관리자', 'aria-label': '앱 안에 보일 이름' });
     let busy = false;
 
@@ -174,6 +182,8 @@
           el('dt', null, '가입한 날'), el('dd', null, day(a.created_at)),
           el('dt', null, '마지막 접속'), el('dd', null, a.last_seen ? ago(a.last_seen) : '기록이 없어요'),
           el('dt', null, '써 본 앱'), el('dd', null, apps.length ? apps.join(', ') : '기록이 없어요'),
+          a.apply ? el('dt', null, '교회 신청') : null,
+          a.apply ? el('dd', null, applyText(a.apply)) : null,
           el('dt', null, '교회'), el('dd', null, a.church ? String(a.church.name) + (a.church.status === '멈춤' ? ' (멈춤)' : '') : '아직 없어요'),
           el('dt', null, '공동체'), el('dd', null, (num(cm.koide) || num(cm.didako)) ? '코이데 ' + num(cm.koide) + '곳, 디다코 ' + num(cm.didako) + '곳' : '없어요'),
           el('dt', null, '노트 동기화'), el('dd', null, sync.length ? sync.join(', ') + ' 켜 둠' : '안 켜 뒀어요'),
@@ -184,7 +194,7 @@
 
     function build() {
       const form = el('form', { class: 'ac-search', role: 'search' });
-      const inp = el('input', { class: 'field', type: 'search', maxlength: '60', autocomplete: 'off', value: st.q, placeholder: '이메일 일부, 교회 이름 일부', 'aria-label': '계정 찾기' });
+      const inp = el('input', { class: 'field', type: 'search', maxlength: '60', autocomplete: 'off', value: st.q, placeholder: '이메일 일부, 교회 이름, 신청한 교회 이름', 'aria-label': '계정 찾기' });
       form.append(inp, el('button', { class: 'btn', type: 'submit' }, '찾기'));
       if (st.q) form.append(el('button', { class: 'btn ghost', type: 'button', onclick: () => search('') }, '모두 보기'));
       form.addEventListener('submit', e => { e.preventDefault(); search(inp.value); });
@@ -192,7 +202,7 @@
       return [
         UI.withInfo(el('h1', null, '계정'), [
           '코이데·디다코에 가입한 계정이에요. 두 앱이 같은 서버를 쓰기 때문에 한 곳에서 봐요.',
-          '이메일은 앞 두 글자만 보여요. 이름, 기도제목, 노트 글은 서버가 주지 않아서 볼 수 없어요.',
+          '이메일은 앞 두 글자와 끝 한 글자만 보여요. 교회 신청을 낸 계정에는 신청한 교회 이름과 날짜가 붙어요. 이름, 기도제목, 노트 글, 연락처는 서버가 주지 않아서 볼 수 없어요.',
           '마지막 접속은 날짜만 알려 줘요. 목록은 가입한 순서(최신부터)이고 순위나 비교는 없어요.']),
         summaryCard(st.summary || {}),
         form,
