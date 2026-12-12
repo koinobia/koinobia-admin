@@ -27,7 +27,7 @@
     if (m) return fail('forbidden', m[1]);
     m = /^(bad|busy): ([\s\S]*)$/.exec(msg);
     if (m) return fail(m[1], m[2]);
-    if (sql === 'PGRST202' || status === 404) return fail('sql', '서버 SQL이 아직 없어요. docs/setup.md의 안내대로 036·037·040·045 중 필요한 번호를 넣어 주세요(교재는 디다코 005·007·034).');
+    if (sql === 'PGRST202' || status === 404) return fail('sql', '서버 SQL이 아직 없어요. docs/setup.md의 안내대로 036·037·040·045·051 중 필요한 번호를 넣어 주세요(교재는 디다코 005·007·034).');
     if (sql === '57014') return fail('slow', '서버가 시간 안에 답하지 못했어요. 기간을 줄여 보세요.');
     if (status === 0 || /fetch|network|abort/i.test(msg + String(err && err.name || ''))) return fail('net', '서버가 답하지 않아요. 잠시 뒤 다시 해 주세요.');
     return fail('bad', '서버가 받지 못했어요. 잠시 뒤 다시 해 주세요.');
@@ -149,6 +149,11 @@
     churchState: (id, status) => rpc('admin_church_state', { p_id: id, p_status: status }),
     churchCode: (id, code, op) => rpc('admin_church_code', { p_id: id, p_code: code, p_op: op }),
     churchInvite: id => rpc('admin_church_invite', { p_id: id }),
+    // 계정(pray-for 051): 두 앱에 가입한 계정의 합계·목록(이메일은 서버가 앞 두 글자만 남긴다)과 교회 관리자(전체 범위) 지정·해제. app은 'koide'나 'didako'. 서버 SQL 051이 없으면 code:'sql'로 실패한다
+    accountSummary: () => rpc('admin_account_summary'),
+    accountList: (q, limit, offset) => rpc('admin_account_list', { p_q: q || null, p_limit: limit || 30, p_offset: offset || 0 }),
+    churchAdminSet: (app, church, user, name) => rpc('admin_church_admin_set', { p_app: app, p_church: church, p_user: user, p_name: name || '' }),
+    churchAdminUnset: (app, adminId) => rpc('admin_church_admin_unset', { p_app: app, p_admin: adminId }),
     settingList: () => rpc('admin_setting_list'),
     settingSet: (key, value) => rpc('admin_setting_set', { p_key: key, p_value: value }),
     logList: limit => rpc('admin_log_list', { p_limit: limit || 50 }),
@@ -213,7 +218,8 @@
         ['041', '이용 통계: 연구 탭', () => rpc('admin_usage_codebook')],
         ['042', '교회 이용 단계와 기간', async () => { const t = await rpc('admin_today'); need('plan_ending' in (t || {})); }],
         ['045', '소식 글 쓰기', () => rpc('admin_news_list')],
-        ['046', '소식: 기존 글 옮기기·개발 노트', async () => { const r = await rpc('admin_news_list'); need(Number(r && r.v) >= 2); }]
+        ['046', '소식: 기존 글 옮기기·개발 노트', async () => { const r = await rpc('admin_news_list'); need(Number(r && r.v) >= 2); }],
+        ['051', '계정 목록과 교회 관리자 지정', () => rpc('admin_account_summary')]
       ];
       return Promise.all(probes.map(async ([num, use, call]) => {
         try { await call(); return { num, use, state: 'ok' }; }

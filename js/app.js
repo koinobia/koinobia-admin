@@ -5,7 +5,7 @@
   const { el, toast } = UI;
   const root = document.getElementById('app');
   const MENU = [
-    ['today', '오늘'], ['apply', '교회 신청'], ['church', '교회'], ['usage', '이용 통계'],
+    ['today', '오늘'], ['apply', '교회 신청'], ['church', '교회'], ['accounts', '계정'], ['usage', '이용 통계'],
     ['feedback', '의견함'], ['cheers', '응원 글'], ['books', '교재'], ['community', '공동체'], ['storage', '저장 공간'], ['news', '소식']
   ];
   const S = { today: null, sess: null, admin: false, seq: 0, last: 0 };
@@ -124,6 +124,17 @@
       } catch (e) { return my === S.seq && fail(e); }
       if (my !== S.seq) return;
       body = Views.churches.render(d);
+    } else if (cur === 'accounts') {
+      let d;
+      try {
+        const r = await Promise.all([api.accountSummary(), api.accountList('', 30, 0), api.churchList()]);
+        d = { summary: r[0], list: r[1], churches: r[2] };
+      } catch (e) {
+        if (e.code === 'login' || e.code === 'forbidden') return my === S.seq && fail(e);
+        d = { error: e.code === 'sql' ? '서버 SQL 051이 아직 없어요. docs/setup.md의 안내대로 051_admin_accounts.sql을 넣으면 계정을 볼 수 있어요.' : (e.message || '불러오지 못했어요.') };
+      }
+      if (my !== S.seq) return;
+      body = Views.accounts.render(d);
     } else if (cur === 'feedback') {
       let d;
       try { d = await api.feedbackList(50, false); } catch (e) { return my === S.seq && fail(e); }
