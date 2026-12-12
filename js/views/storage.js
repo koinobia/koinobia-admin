@@ -55,7 +55,7 @@
     }
     paint();
     return el('div', null,
-      UI.withInfo(el('p', { class: 'eyebrow' }, '서버 준비 상태'), '서버 SQL 번호가 Supabase에 들어갔는지 읽기만 해서 알려 줘요. 아무것도 바꾸지 않아요. 036·037·039·040·041·042를 봐요.', { label: '서버 준비 상태 도움말' }),
+      UI.withInfo(el('p', { class: 'eyebrow' }, '서버 준비 상태'), '서버 SQL 번호가 Supabase에 들어갔는지 읽기만 해서 알려 줘요. 아무것도 바꾸지 않아요. 036·037·039·040·041·042·045·046·051을 봐요.', { label: '서버 준비 상태 도움말' }),
       box);
   }
   window.Views = Object.assign(window.Views || {}, { storage: { render } });

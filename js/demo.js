@@ -7,6 +7,7 @@
    (이용 통계 040) ?demo&no040 핵심 지표·이상 신호·기능과 다시 오기·묶음 비교·출시 표시 함수가 없는 모양  &floor 오래된 기록이 접힌 모양  &alert=none|off|quiet 이상 신호 없음·기록 꺼짐·조용한 앱
    (이용 통계 041) ?demo&no041 연구 탭(코드북·수집 변경 기록·연구용 내보내기) 함수가 없는 모양. 수집 변경 기록 추가는 메모리에만 반영
    (소식 045·046) ?demo&no045 소식 글 함수가 없는 모양  ?demo&no046 개발 노트·옮기기 전(045만 있는) 서버 모양  ?demo=empty 글이 없는 모양. 글 쓰기·올리기·지우기는 메모리에만 반영
+   (계정 051) ?demo&no051 계정 목록·교회 관리자 지정 함수가 없는 모양  ?demo=empty 계정 없음. 지정·해제는 메모리에만 반영
    (공동체 신고 gbs 042) ?demo&nocm 디다코 공동체 신고 함수가 없는 모양(코이데만 보임)
    (이름이 나오는 화면을 만들 때 `<b>굵게</b>`처럼 HTML을 넣어 글자로만 보이는지 본다) */
 (function () {
@@ -53,6 +54,37 @@
   const addChurch = (name, kind, code) => {
     const c = mk('c-demo-' + (churches.length + 1), name, kind, '열림', [{ code, status: '열림' }], { members: 0, depts: 1, households: 0, linked: 0, admins: 0 }, false, false, '시범');
     churches.push(c); return c;
+  };
+  // 계정(051). 이메일은 서버가 가려서 주는 모양(앞 두 글자와 도메인). 이름·닉네임은 오지 않는다. 교회 id는 위 교회 목록과 같다
+  const dayAgo = n => new Date(Date.now() - n * 864e5).toISOString();
+  const am = (uid, email, provider, created, seen, apps, sync, churchId, cm, appAdmin, roles) => ({ uid, email, provider, created_at: created, last_sign_in_at: seen, last_seen: seen, apps, sync, church: churchId, community: cm, app_admin: !!appAdmin, roles: roles || [] });
+  const accts = mode === 'empty' ? [] : [
+    am('a1000000-0000-4000-8000-000000000001', 'ho***@example.com', 'kakao', dayAgo(120), dayAgo(0), ['koide', 'didako'], { koide: true, didako: true }, 'c1', { koide: 1, didako: 1 }, true, [{ app: 'koide', admin_id: 'r1', scope: '전체', church_id: 'c1' }, { app: 'didako', admin_id: 'r2', scope: '전체', church_id: 'c1' }]),
+    am('a2000000-0000-4000-8000-000000000002', 'mi***@example.com', 'google', dayAgo(40), dayAgo(1), ['didako'], { koide: false, didako: true }, 'c1', { koide: 0, didako: 1 }, false, []),
+    am('a3000000-0000-4000-8000-000000000003', 'ki***@example.com', 'google', dayAgo(20), dayAgo(9), ['koide'], { koide: true, didako: false }, 'c2', { koide: 1, didako: 0 }, false, [{ app: 'koide', admin_id: 'r3', scope: '부서', church_id: 'c2' }]),
+    am('a4000000-0000-4000-8000-000000000004', 'so***@example.com', 'kakao', dayAgo(6), dayAgo(3), ['koide', 'didako'], { koide: false, didako: false }, null, { koide: 0, didako: 0 }, false, []),
+    am('a5000000-0000-4000-8000-000000000005', 'ja***@example.com', 'apple', dayAgo(2), null, [], { koide: false, didako: false }, null, { koide: 0, didako: 0 }, false, []),
+    am('a6000000-0000-4000-8000-000000000006', '<b>***@example.com', 'google', dayAgo(1), dayAgo(0), ['koide'], { koide: false, didako: false }, null, { koide: 0, didako: 0 }, false, [])
+  ];
+  const acctOut = a => {
+    const o = JSON.parse(JSON.stringify(a));
+    const c = churches.find(x => x.id === a.church);
+    o.church = c ? { id: c.id, name: c.name, status: c.status } : null;
+    o.roles.forEach(r => { const rc = churches.find(x => x.id === r.church_id); r.church_name = rc ? rc.name : ''; });
+    return o;
+  };
+  const acctSummary = () => {
+    const days = n => accts.filter(a => a.last_seen && new Date(a.last_seen) >= new Date(Date.now() - n * 864e5)).length;
+    const appN = (k, n) => accts.filter(a => a.apps.includes(k) && (!n || (a.last_seen && new Date(a.last_seen) >= new Date(Date.now() - n * 864e5)))).length;
+    const prov = {}; accts.forEach(a => { prov[a.provider] = (prov[a.provider] || 0) + 1; });
+    const adm = k => accts.filter(a => a.roles.some(r => r.app === k)).length;
+    return { total: accts.length, new_7: accts.filter(a => new Date(a.created_at) >= new Date(Date.now() - 7 * 864e5)).length, new_30: accts.filter(a => new Date(a.created_at) >= new Date(Date.now() - 30 * 864e5)).length,
+      active_7: days(7), active_30: days(30),
+      apps: { koide: { ever: appN('koide'), active_7: appN('koide', 7), active_30: appN('koide', 30) }, didako: { ever: appN('didako'), active_7: appN('didako', 7), active_30: appN('didako', 30) } },
+      both_apps: accts.filter(a => a.apps.length === 2).length, providers: prov, in_church: accts.filter(a => a.church).length,
+      church_admins: { koide: adm('koide'), didako: adm('didako') }, app_admins: accts.filter(a => a.app_admin).length,
+      sync: { koide: accts.filter(a => a.sync.koide).length, didako: accts.filter(a => a.sync.didako).length },
+      community: { koide: accts.filter(a => a.community.koide).length, didako: accts.filter(a => a.community.didako).length } };
   };
   // 의견함(HTML이 든 글은 글자로만 보이는지 보려는 것)
   const fbAll = mode === 'empty' ? [] : [
@@ -609,6 +641,35 @@
           else bkRows.push({ id: a.p_book, data: null, hidden: false, removed: true, updatedAt: bkNow() });
           putLog('base-delete', a.p_book);
           return ok({ ok: true });
+        }
+        if (/^admin_account_|^admin_church_admin_/.test(name) && q.has('no051')) throw err('PGRST202', 'function not found', 404);
+        if (name === 'admin_account_summary') return ok(acctSummary());
+        if (name === 'admin_account_list') {
+          const t = String(a.p_q || '').trim().toLowerCase();
+          if (t && t.length < 2) throw bad('두 글자 이상 써 주세요.');
+          const hit = x => !t || x.email.toLowerCase().includes(t) || x.uid === t || (acctOut(x).church && String(acctOut(x).church.name).toLowerCase().includes(t));
+          const all = accts.filter(hit).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
+          const lim = Math.min(100, Math.max(1, Number(a.p_limit) || 30)), off = Math.max(0, Number(a.p_offset) || 0);
+          return ok({ total: all.length, items: all.slice(off, off + lim).map(acctOut) });
+        }
+        if (name === 'admin_church_admin_set') {
+          if (!['koide', 'didako'].includes(a.p_app)) throw bad('코이데나 디다코 중에서 골라 주세요.');
+          const ch = church(a.p_church), ac = accts.find(x => x.uid === a.p_user);
+          if (ch.status !== '열림') throw bad('이 교회는 멈춰 있어요. 먼저 멈춤을 풀어 주세요.');
+          if (!ac) throw bad('계정을 찾지 못했어요.');
+          if (ac.church && ac.church !== ch.id) throw bad('이 계정은 다른 교회에 들어가 있어요. 그 교회에서 나온 뒤에 지정해 주세요.');
+          const had = ac.roles.find(r => r.app === a.p_app && r.church_id === ch.id);
+          if (had) throw bad(had.scope === '전체' ? '이미 이 교회의 관리자예요.' : '이 계정은 부서 관리자로 있어요. 먼저 해제한 뒤 다시 지정해 주세요.');
+          if (!ac.church) ac.church = ch.id;
+          ac.roles.push({ app: a.p_app, admin_id: 'r-demo-' + Date.now(), scope: '전체', church_id: ch.id });
+          putLog('admin_set', a.p_app + ':' + ch.id); return ok({ ok: true });
+        }
+        if (name === 'admin_church_admin_unset') {
+          if (!['koide', 'didako'].includes(a.p_app)) throw bad('코이데나 디다코 중에서 골라 주세요.');
+          const ac = accts.find(x => x.roles.some(r => r.admin_id === a.p_admin && r.app === a.p_app));
+          if (!ac) throw bad('해제할 관리자를 찾지 못했어요.');
+          const k = ac.roles.findIndex(r => r.admin_id === a.p_admin);
+          putLog('admin_unset', a.p_app + ':' + ac.roles[k].church_id); ac.roles.splice(k, 1); return ok({ ok: true });
         }
         if (name === 'admin_church_list') return ok(cList());
         if (name === 'admin_setting_list') return ok(sList());

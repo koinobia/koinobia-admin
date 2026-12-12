@@ -635,3 +635,19 @@ select.nw-pill { appearance: auto; }
 .btn.ghost.warn { background: transparent; color: var(--warn); }
 a.btn { text-decoration: none; }
 .btn[aria-disabled="true"] { opacity: .45; cursor: default; }
+
+/* 계정 화면 */
+.ac-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.ac-tiles div { background: var(--surface-2); border-radius: 10px; padding: .55em .5em; text-align: center; min-width: 0; }
+.ac-tiles dt { font-size: .76em; color: var(--ink-2); line-height: 1.3; }
+.ac-tiles dd { margin: .1em 0 0; font-weight: 600; font-size: 1.15em; font-variant-numeric: tabular-nums; }
+@media (min-width: 700px) { .ac-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ac-tiles.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ac-search { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 6px; }
+.ac-search .field { flex: 1 1 220px; width: auto; }
+.ac-card .aa-head { flex-wrap: wrap; }
+.ac-uid { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; letter-spacing: .06em; }
+.ac-roles { display: flex; flex-direction: column; gap: .5em; padding-top: .6em; border-top: 1px solid var(--line); }
+.ac-role { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .8em; }
+.ac-role > .msg { margin: 0; }
+.ac-role > .actions, .ac-role > .aa-err { flex-basis: 100%; }
+.ac-assign .actions { margin-top: .4em; }
