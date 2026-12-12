@@ -127,7 +127,15 @@
     onSlow(fn) { slowFn = fn; },
     onSignedOut(fn) { outFn = fn; },
     me: () => rpc('admin_me'),
-    today: () => rpc('admin_today'),
+    // 오늘 할 일. 새 신고 숫자에는 디다코 공동체 신고(gbs 042)를 더한다. 디다코 서버 SQL이 없으면 코이데 숫자만 쓴다
+    today: async () => {
+      const t = await rpc('admin_today');
+      try {
+        const d = await rpc('didako_admin_cm_reports');
+        t.reports_new = (Number(t.reports_new) || 0) + ((d && d.items) || []).reduce((n, i) => n + (Number(i.new_count) || 0), 0);
+      } catch (e) { if (e && e.code === 'login') throw e; }
+      return t;
+    },
     // 교회 신청(035). 연락처·대표 목사님 이름이 들어 있으니 화면 메모리에서만 쓴다
     applyList: () => rpc('church_apply_admin_list'),
     applyMake: (id, name, code, dept) => rpc('church_apply_make', { p_id: id, p_name: name, p_code: code, p_dept: dept }),
@@ -150,9 +158,31 @@
     // 디다코 함께하기 응원 글(gbs supabase/037). before: 앞서 본 마지막 번호(없으면 맨 새 글부터). 한 번에 50건
     cheerList: before => rpc('didako_support_cheer_list', { p_before: before == null ? null : Number(before), p_limit: 50 }),
     communityHealth: () => rpc('admin_community_health'),
-    communityReports: () => rpc('admin_community_reports'),
-    communityLookup: key => rpc('admin_community_lookup', { p_key: key }),
-    communityClose: id => rpc('admin_community_close', { p_id: id }),
+    // 새 신고가 있는 공동체. 코이데(pray-for 036·050)와 디다코(gbs 042)를 합쳐 오래된 신고 순으로 준다. 줄마다 app이 'koide'나 'didako'다.
+    // 디다코 서버 SQL이 없으면 코이데만 준다(missingDidako: true)
+    communityReports: async () => {
+      const k = await rpc('admin_community_reports');
+      let d = null, missingDidako = false;
+      try { d = await rpc('didako_admin_cm_reports'); } catch (e) { if (e && e.code === 'login') throw e; missingDidako = true; }
+      const items = ((k && k.items) || []).map(i => Object.assign({}, i, { app: 'koide' }))
+        .concat(((d && d.items) || []).map(i => Object.assign({}, i, { app: 'didako' })));
+      items.sort((a, b) => String(a.first_at || a.last_at || '').localeCompare(String(b.first_at || b.last_at || '')));
+      return { items, missingDidako };
+    },
+    // app을 모르는 직접 찾기는 코이데에서 먼저 찾고 없으면 디다코에서 찾는다
+    communityLookup: async (key, app) => {
+      const one = async a => Object.assign({}, await rpc(a === 'didako' ? 'didako_admin_cm_lookup' : 'admin_community_lookup', { p_key: key }), { app: a });
+      if (app) return one(app);
+      try { return await one('koide'); }
+      catch (e) {
+        if (e && e.code === 'bad' && /찾을 수 없/.test(e.message || '')) { try { return await one('didako'); } catch (e2) { if (!e2 || e2.code !== 'sql') throw e2; } }
+        throw e;
+      }
+    },
+    communityClose: (id, app) => rpc(app === 'didako' ? 'didako_admin_cm_close' : 'admin_community_close', { p_id: id }),
+    // 신고 처리(코이데 050, 디다코 042): 새 신고를 처리함으로 바꾸기, 신고된 지체(모임장 제외) 내보내기
+    communityReportDone: (id, app) => rpc(app === 'didako' ? 'didako_admin_cm_report_done' : 'admin_community_report_done', { p_id: id }),
+    communityMemberRemove: (id, member, app) => rpc(app === 'didako' ? 'didako_admin_cm_member_remove' : 'admin_community_member_remove', { p_id: id, p_member: member }),
     dbSize: () => rpc('admin_db_size'),
     // 소식 글(045). 대문 사이트에 올릴 공개 글이라 기록 내용이 아니다. 서버 SQL 045가 없으면 code:'sql'로 실패한다. 날짜는 'YYYY-MM-DD'
     newsList: () => rpc('admin_news_list'),
