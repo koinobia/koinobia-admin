@@ -7,6 +7,7 @@
    (이용 통계 040) ?demo&no040 핵심 지표·이상 신호·기능과 다시 오기·묶음 비교·출시 표시 함수가 없는 모양  &floor 오래된 기록이 접힌 모양  &alert=none|off|quiet 이상 신호 없음·기록 꺼짐·조용한 앱
    (이용 통계 041) ?demo&no041 연구 탭(코드북·수집 변경 기록·연구용 내보내기) 함수가 없는 모양. 수집 변경 기록 추가는 메모리에만 반영
    (소식 045·046) ?demo&no045 소식 글 함수가 없는 모양  ?demo&no046 개발 노트·옮기기 전(045만 있는) 서버 모양  ?demo=empty 글이 없는 모양. 글 쓰기·올리기·지우기는 메모리에만 반영
+   (공동체 신고 gbs 042) ?demo&nocm 디다코 공동체 신고 함수가 없는 모양(코이데만 보임)
    (이름이 나오는 화면을 만들 때 `<b>굵게</b>`처럼 HTML을 넣어 글자로만 보이는지 본다) */
 (function () {
   const q = new URLSearchParams(location.search);
@@ -78,16 +79,25 @@
   ];
   const newsOut = () => Object.assign(no046 ? {} : { v: 2 }, { items: newsAll.slice().sort((a, b) => ((a.kind === '개발 노트') - (b.kind === '개발 노트')) || (a.kind === '공지' ? (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id) : (a.ord - b.ord) || b.id - a.id)).map(p => Object.assign({}, p, { live: p.status === '올림' && p.date <= dayStr(0), created_at: p.date, updated_at: p.date }, no046 ? { kind: undefined, app: undefined, source: undefined, images: undefined, slug: undefined } : {})) });
   // 공동체 점검(신고 글에도 HTML을 넣었다)
+  const hAgo = h => new Date(Date.now() - h * 36e5).toISOString();
   const comms = {
-    g1: { id: 'g1', name: '<b>아침</b> 기도 모임', status: '열림', created_at: '2026-10-02', endsOn: '2026-12-02', n: 8, reports: [{ at: '2026-11-18T10:00:00+09:00', reason: '기도제목이 맞지 않아요', note: '<b>굵게</b> 적힌 신고 글이에요.\n둘째 줄', status: '새로' }, { at: '2026-11-16T09:00:00+09:00', reason: '기도제목이 맞지 않아요', note: '', status: '새로' }, { at: '2026-11-10T09:00:00+09:00', reason: '다른 이유', note: '', status: '처리함' }] },
-    g2: { id: 'g2', name: '예시 공동체', status: '끝맺음', created_at: '2026-09-20', endsOn: '2026-11-25', n: 5, reports: [{ at: '2026-11-17T22:00:00+09:00', reason: '다른 이유', note: '', status: '새로' }] },
-    g3: { id: 'g3', name: '조용한 방', status: '열림', created_at: '2026-11-01', endsOn: '2026-12-31', n: 3, reports: [] }
+    g1: { id: 'g1', app: 'koide', name: '<b>아침</b> 기도 모임', status: '열림', created_at: '2026-10-02', endsOn: '2026-12-02', n: 8, reports: [{ id: 3, at: hAgo(3), reason: '괴롭히거나 불편해요', note: '<b>굵게</b> 적힌 신고 글이에요.\n둘째 줄', status: '새로', member: '<i>나눔이</i>', target: 'm2' }, { id: 2, at: hAgo(26), reason: '기도제목이 맞지 않아요', note: '', status: '새로', member: null, target: null }, { id: 1, at: '2026-11-10T09:00:00+09:00', reason: '그 밖', note: '', status: '처리함', member: null, target: null }] },
+    g2: { id: 'g2', app: 'koide', name: '예시 공동체', status: '끝맺음', created_at: '2026-09-20', endsOn: '2026-11-25', n: 5, reports: [{ id: 4, at: hAgo(9), reason: '그 밖', note: '', status: '새로', member: null, target: null }] },
+    g3: { id: 'g3', app: 'koide', name: '조용한 방', status: '열림', created_at: '2026-11-01', endsOn: '2026-12-31', n: 3, reports: [] }
+  };
+  // 디다코 공동체(gbs 042). ?demo&nocm 이면 디다코 공동체 함수가 서버에 아직 없는 모양
+  const dcomms = {
+    d1: { id: 'd1', app: 'didako', name: '수요 성경공부', status: '열림', created_at: '2026-11-03', endsOn: '2027-01-31', n: 6, reports: [{ id: 8, at: hAgo(21), reason: '괴롭히거나 불편해요', note: '', status: '새로', member: '소리', target: 'dm3' }] }
   };
   const tokens = { 'demo-token': 'g1' };
-  const commReports = () => ({ items: mode === 'empty' ? [] : Object.values(comms).map(c => {
+  const reportItems = (store, hide) => hide ? [] : Object.values(store).map(c => {
     const nw = c.reports.filter(r => r.status === '새로');
-    return nw.length && c.status !== '닫음' ? { community_id: c.id, name: c.name, status: c.status, new_count: nw.length, total_count: c.reports.length, last_at: nw[0].at, reasons: nw.reduce((m, r) => { m[r.reason] = (m[r.reason] || 0) + 1; return m; }, {}) } : null;
-  }).filter(Boolean) });
+    return nw.length && c.status !== '닫음' ? { community_id: c.id, name: c.name, status: c.status, new_count: nw.length, total_count: c.reports.length,
+      last_at: nw[0].at, first_at: nw.map(r => r.at).sort()[0], member_new: nw.filter(r => r.member).length,
+      reasons: nw.reduce((m, r) => { m[r.reason] = (m[r.reason] || 0) + 1; return m; }, {}) } : null;
+  }).filter(Boolean);
+  const commReports = () => ({ items: mode === 'empty' ? [] : reportItems(comms) });
+  const dReports = () => ({ items: mode === 'empty' ? [] : reportItems(dcomms) });
   const health = () => mode === 'small'
     ? { by_status: { '열림': { n: null, small: true }, '끝맺음': { n: null, small: true }, '닫음': { n: null, small: true } }, avg_members_open: { v: null, small: true }, ending_14d: { n: null, small: true } }
     : { by_status: { '열림': { n: 12, small: false }, '끝맺음': { n: 6, small: false }, '닫음': { n: 2, small: false } }, avg_members_open: { v: 6.4, small: false }, ending_14d: { n: 5, small: false } };
@@ -99,7 +109,7 @@
   const today = () => ({
     apply: { pending: applies.filter(a => a.status === '대기').length, made: applies.filter(a => a.status === '만듦').length },
     feedback_unread: fbUnread(),
-    reports_new: commReports().items.reduce((n, i) => n + i.new_count, 0),
+    reports_new: commReports().items.reduce((n, i) => n + i.new_count, 0),   // 디다코 숫자는 사이트가 didako_admin_cm_reports로 따로 더한다
     churches: { total: churches.length, test: churches.filter(c => c.kind === '테스트').length, stopped: churches.filter(c => c.status === '멈춤').length, no_admin: churches.filter(c => !c.has_admin).length },
     ...(q.has('no042') ? {} : { plan_ending: planEnd(0, 30), plan_ended: churches.filter(c => c.plan_until && c.plan_until < dayStr(0)).length }),
     db: { bytes: dbSize().bytes, limit_bytes: 524288000, percent: dbPct },
@@ -488,15 +498,31 @@
         }
         if (name === 'admin_community_health') return ok(health());
         if (name === 'admin_community_reports') return ok(commReports());
-        if (name === 'admin_community_lookup') {
-          const c = comms[String(a.p_key || '').trim()] || comms[tokens[String(a.p_key || '').trim()]];
+        if (q.has('nocm') && /^didako_admin_cm_/.test(name)) throw err('PGRST202', 'function not found', 404);
+        if (name === 'didako_admin_cm_reports') return ok(dReports());
+        if (name === 'admin_community_lookup' || name === 'didako_admin_cm_lookup') {
+          const store = name === 'admin_community_lookup' ? comms : dcomms;
+          const c = store[String(a.p_key || '').trim()] || (store === comms ? comms[tokens[String(a.p_key || '').trim()]] : null);
           if (!c) throw bad('공동체를 찾을 수 없어요.');
           return ok(JSON.parse(JSON.stringify(c)));
         }
-        if (name === 'admin_community_close') {
-          const c = comms[a.p_id];
+        if (name === 'admin_community_close' || name === 'didako_admin_cm_close') {
+          const c = (name === 'admin_community_close' ? comms : dcomms)[a.p_id];
           if (!c) throw bad('공동체를 찾을 수 없어요.');
           c.status = '닫음'; c.reports.forEach(r => { if (r.status === '새로') r.status = '처리함'; });
+          return ok({ ok: true });
+        }
+        if (name === 'admin_community_report_done' || name === 'didako_admin_cm_report_done') {
+          const c = (name === 'admin_community_report_done' ? comms : dcomms)[a.p_id];
+          if (!c) throw bad('공동체를 찾을 수 없어요.');
+          let n = 0; c.reports.forEach(r => { if (r.status === '새로') { r.status = '처리함'; n++; } });
+          return ok({ ok: true, n });
+        }
+        if (name === 'admin_community_member_remove' || name === 'didako_admin_cm_member_remove') {
+          const c = (name === 'admin_community_member_remove' ? comms : dcomms)[a.p_id];
+          if (!c || !c.reports.some(r => r.target === a.p_member)) throw bad('이 지체를 찾을 수 없어요.');
+          c.reports.forEach(r => { if (r.target === a.p_member) { r.status = '처리함'; r.target = null; } });
+          c.n = Math.max(0, c.n - 1);
           return ok({ ok: true });
         }
         if (name === 'admin_db_size') return ok(dbSize());
