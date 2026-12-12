@@ -5,7 +5,7 @@
   const { el, toast } = UI;
   const CODE_RULE = '영문·숫자·한글 3~30자. 소문자는 대문자로 저장돼요.';
   const OPEN = { off: '지금은 신청을 받지 않아요', admins: '지금은 앱 관리자만 신청을 받아요', on: '지금 신청을 받고 있어요' };
-  const GROUPS = [['대기', '기다림'], ['만듦', '만듦', '신청한 분이 앱에서 시작하기를 기다리는 중'], ['거절', '거절']];
+  const GROUPS = [['대기', '기다림'], ['만듦', '만듦, 관리자 정하기 남음', '교회는 만들었는데 신청한 분이 아직 관리자가 아닌 경우예요(다른 교회에 들어가 있는 등)'], ['거절', '거절']];
   const PHONE = /^[0-9+() -]{9,20}$/;
   const CFG = window.ADMIN_CONFIG || {};
   // 거절 사유 자주 쓰는 문구(신청한 분에게 그대로 보인다. 60자 안)
@@ -28,12 +28,14 @@
     return Math.max(0, Math.round((day0 - d) / 864e5));
   }
   // 교회를 만든 뒤 신청한 분께 보낼 안내 글. 연락처·목사님 이름은 넣지 않는다(교회 이름과, 알 때만 코드)
-  function welcomeText(name, code) {
+  const APPNAME = { koide: '코이데', didako: '디다코' };
+  function welcomeText(name, code, admin, app) {
+    const an = APPNAME[app] || '코이데';
     return ['안녕하세요, 코이노비아입니다.',
       '\'' + name + '\' 신청을 확인해서 교회를 만들었어요.',
-      '코이데 앱에서 첫 관리자로 시작하기를 눌러 주세요.',
+      admin ? '신청하신 계정이 이 교회의 관리자로 정해져 있어요. ' + an + ' 앱을 열어 교회 관리 화면을 확인해 주세요.' : an + ' 앱에서 첫 관리자로 시작하기를 눌러 주세요.',
       code ? '교회 코드는 ' + code + ' 예요.' : null,
-      CFG.APPS && CFG.APPS.koide ? '코이데: ' + CFG.APPS.koide : null,
+      CFG.APPS && CFG.APPS[app || 'koide'] ? an + ': ' + CFG.APPS[app || 'koide'] : null,
       '궁금한 점은 편하게 알려 주세요.'].filter(Boolean).join('\n');
   }
   const val = (label, node) => [el('dt', null, label), el('dd', null, node)];
@@ -52,7 +54,7 @@
   }
 
   function render(first, ctx) {
-    const st = { data: first, open: {}, made: {}, busy: false };   // open: 신청 번호 → 'make'|'reject'
+    const st = { data: first, open: {}, made: {}, madeMsg: {}, done: [], busy: false };   // open: 신청 번호 → 'make'|'give'|'reject'. done: 방금 관리자까지 정해진 교회(신청 줄은 서버에서 지워져서 여기에만 남긴다)
     const sec = el('section', null);
 
     function setData(d) { st.data = { open: d.open, items: d.items || [] }; if (ctx && ctx.changed) ctx.changed(st.data); }
@@ -113,8 +115,10 @@
           const r = await api.applyMake(it.id, n, c, d);
           setData(r);
           st.made[it.id] = r.made && r.made.code || c;
+          if (r.made && r.made.admin) st.done.unshift({ name: n, code: st.made[it.id], app: it.app || r.made.app });
+          else if (r.made && r.made.adminMsg) st.madeMsg[it.id] = r.made.adminMsg;
           delete st.open[it.id];
-          toast('교회를 만들었어요.');
+          toast(r.made && r.made.admin ? '교회를 만들고 신청한 분을 관리자로 정했어요.' : '교회를 만들었어요.');
           st.busy = false; redraw();
         } catch (e) {
           st.busy = false;
@@ -123,6 +127,34 @@
       }
       stepEdit();
       return form;
+    }
+
+    // 만든 뒤에도 신청한 분이 관리자가 아닐 때(다른 교회에 들어가 있었던 경우 등) 다시 정한다
+    function giveForm(it) {
+      const err = el('p', { class: 'aa-err', role: 'alert', hidden: true });
+      const actions = el('div', { class: 'actions' });
+      const showErr = m => { err.textContent = m; err.hidden = !m; };
+      async function run() {
+        if (st.busy) return;
+        st.busy = true;
+        actions.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        try {
+          const r = await api.applyGiveAdmin(it.id);
+          setData(r);
+          st.done.unshift({ name: String(it.name || ''), code: st.made[it.id] || '', app: it.app });
+          delete st.open[it.id]; delete st.madeMsg[it.id];
+          toast('신청한 분을 관리자로 정했어요.');
+          st.busy = false; redraw();
+        } catch (e) { st.busy = false; ask(); showErr(e.message || '정하지 못했어요.'); }
+      }
+      function ask() {
+        actions.replaceChildren(
+          el('p', { class: 'msg' }, '신청한 분을 ' + (APPNAME[it.app] || '코이데') + ' 교회 관리자로 정할까요?'),
+          el('button', { class: 'btn small', type: 'button', onclick: run }, '정하기'),
+          el('button', { class: 'btn small ghost', type: 'button', onclick: () => { delete st.open[it.id]; redraw(); } }, '닫기'));
+      }
+      ask();
+      return el('div', { class: 'aa-form' }, err, actions);
     }
 
     function rejectForm(it) {
@@ -174,13 +206,17 @@
         tags(it), dl];
       if (it.status === '거절' && it.reason) kids.push(el('p', { class: 'hint' }, '거절 사유: ' + it.reason));
       if (it.status === '만듦') {
-        const c = st.made[it.id];
+        const c = st.made[it.id], why = st.madeMsg[it.id];
         kids.push(el('div', { class: 'aa-link' },
-          UI.withInfo(el('p', { class: 'msg' }, c ? '교회를 만들었어요. 코드: ' + c : '교회를 만들었어요.'),
-            '신청한 분이 코이데 앱에서 첫 관리자로 시작하기를 누르면 돼요. 링크를 보낼 필요가 없어요.', { label: '다음에 할 일 도움말' }),
-          el('div', { class: 'actions' }, UI.withInfo(el('button', { class: 'btn small ghost', type: 'button', onclick: async () => {
-            try { await navigator.clipboard.writeText(welcomeText(text(it.name), c)); toast('안내 문구를 복사했어요.'); } catch (e) { toast('복사하지 못했어요.'); }
-          } }, '안내 문구 복사'), '신청한 분께 연락할 때 붙여 넣어 쓰세요. 연락처와 목사님 이름은 들어가지 않아요.', { label: '안내 문구 복사 도움말' }))));
+          UI.withInfo(el('p', { class: 'msg' }, (c ? '교회를 만들었어요. 코드: ' + c : '교회를 만들었어요.') + ' 신청한 분은 아직 관리자가 아니에요.'),
+            '신청한 분이 다른 교회에 들어가 있으면 자동으로 정하지 못해요. 그 분이 앱에서 교회를 나온 뒤 아래 단추를 누르거나, 앱에서 첫 관리자로 시작하기를 누르게 해도 돼요.', { label: '다음에 할 일 도움말' }),
+          why && kind !== 'give' ? el('p', { class: 'hint' }, why) : null,
+          kind === 'give' ? giveForm(it) : null,
+          el('div', { class: 'actions' },
+            kind === 'give' ? null : el('button', { class: 'btn small', type: 'button', onclick: () => { st.open[it.id] = 'give'; redraw(); } }, '신청한 분을 관리자로 정하기'),
+            UI.withInfo(el('button', { class: 'btn small ghost', type: 'button', onclick: async () => {
+              try { await navigator.clipboard.writeText(welcomeText(text(it.name), c, false, it.app)); toast('안내 문구를 복사했어요.'); } catch (e) { toast('복사하지 못했어요.'); }
+            } }, '안내 문구 복사'), '신청한 분께 연락할 때 붙여 넣어 쓰세요. 연락처와 목사님 이름은 들어가지 않아요.', { label: '안내 문구 복사 도움말' }))));
       }
       if (it.status === '대기') {
         if (kind === 'make') kids.push(makeForm(it));
@@ -196,7 +232,17 @@
       const d = st.data, items = d.items || [];
       const kids = [el('h1', null, '교회 신청'),
         el('p', { class: 'aa-sum' }, OPEN[d.open] || '신청 상태를 알 수 없어요', ' (바꾸는 곳은 ', el('a', { class: 'aa-a', href: '#/church' }, '교회 메뉴'), '예요)')];
-      if (!items.length) { kids.push(el('div', { class: 'card' }, el('p', { class: 'msg us-empty' }, '신청이 없어요.'))); return kids; }
+      if (st.done.length) {
+        kids.push(UI.withInfo(el('p', { class: 'eyebrow ap-group' }, '방금 만든 교회 ' + st.done.length + '건'),
+          '신청한 분이 이 교회의 관리자로 정해졌어요. 신청 줄(연락처 등)은 서버에서 지워졌고, 이 화면을 닫으면 이 칸도 사라져요.', { label: '방금 만든 교회 도움말' }));
+        kids.push(el('div', { class: 'aa-grid' }, ...st.done.map(x => el('div', { class: 'card aa-card' },
+          el('div', { class: 'aa-head' }, el('b', null, text(x.name)), el('span', { class: 'own-tag' }, APPNAME[x.app] || '코이데')),
+          el('p', { class: 'msg' }, '교회를 만들었고 신청한 분을 교회 관리자로 정했어요.' + (x.code ? ' 코드: ' + x.code : '')),
+          el('div', { class: 'actions' }, UI.withInfo(el('button', { class: 'btn small ghost', type: 'button', onclick: async () => {
+            try { await navigator.clipboard.writeText(welcomeText(text(x.name), x.code, true, x.app)); toast('안내 문구를 복사했어요.'); } catch (e) { toast('복사하지 못했어요.'); }
+          } }, '안내 문구 복사'), '신청한 분께 연락할 때 붙여 넣어 쓰세요. 연락처와 목사님 이름은 들어가지 않아요.', { label: '안내 문구 복사 도움말' }))))));
+      }
+      if (!items.length) { if (!st.done.length) kids.push(el('div', { class: 'card' }, el('p', { class: 'msg us-empty' }, '신청이 없어요.'))); return kids; }
       GROUPS.forEach(([status, label, tip]) => {
         const list = items.filter(i => i.status === status);
         if (!list.length) return;
