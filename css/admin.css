@@ -886,3 +886,43 @@ textarea.field.nq-body { min-height: 6.5em; resize: vertical; line-height: 1.6; 
   .in-shell .bk-dock { bottom: 12px; }
   .nv-keys { display: block; }
 }
+/* 화면 머리: 제목 + 오른쪽 단추(2026-12-13) */
+.pg-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.pg-head h1 { margin-right: auto; }
+.pg-head + .ch-head, .pg-head + .card + .ch-head { margin-top: .4em; }
+.pg-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+/* 교회 목록(2026-12-13 정돈): 휴대폰은 한 줄 카드, 900px 이상은 표. 누르면 아래로 펼친다 */
+.cl-list { padding: 0; overflow: hidden; }
+.cl-th { display: none; }
+.cl-item + .cl-item { border-top: 1px solid var(--line); }
+.cl-item.open { box-shadow: inset 3px 0 0 var(--accent); }
+.cl-row { position: relative; width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 14px 44px 14px 16px; background: none; border: 0; text-align: left; color: var(--ink); font: inherit; cursor: pointer; min-height: 56px; }
+.cl-row:hover { background: var(--surface-2); }
+.cl-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cl-item.stopped .cl-row > * { opacity: .65; }
+.cl-name { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.cl-name b { overflow-wrap: anywhere; }
+.cl-c { font-size: .85em; color: var(--ink-2); display: inline-flex; gap: .35em; min-width: 0; }
+.cl-v { color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cl-code .cl-v { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; letter-spacing: .04em; }
+.cl-c.late .cl-v { color: var(--warn); font-weight: 600; }
+.cl-chev { position: absolute; right: 16px; top: 50%; translate: 0 -50%; color: var(--ink-2); font-size: 1.3em; line-height: 1; transition: rotate .15s; }
+.cl-item.open .cl-chev { rotate: 90deg; }
+.cl-detail { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px; }
+.cl-detail .aa-acts { border-top: 0; padding-top: 0; gap: 8px; }
+.cl-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 0; }
+.cl-facts div { background: var(--surface-2); border-radius: 10px; padding: .5em .7em; min-width: 0; }
+.cl-facts dt { font-size: .75em; color: var(--ink-2); }
+.cl-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cl-facts dd.st-mask { font-weight: 500; font-size: .85em; color: var(--ink-2); }
+.cl-detail .hint { margin: 0; }
+@media (min-width: 900px) {
+  .cl-th, .cl-row { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) 72px 72px minmax(0, 1.6fr) minmax(0, 1.1fr) 20px; align-items: center; gap: 12px; }
+  .cl-list.no-use .cl-th, .cl-list.no-use .cl-row { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) 72px 72px minmax(0, 1.1fr) 20px; }
+  .cl-th { padding: 0 16px; min-height: 40px; background: var(--surface-2); font-size: .8em; font-weight: 600; color: var(--ink-2); }
+  .cl-row { padding: 10px 16px; }
+  .cl-name { flex: none; }
+  .cl-l { display: none; }
+  .cl-c { font-size: .92em; }
+  .cl-chev { position: static; translate: none; text-align: center; }
+}
