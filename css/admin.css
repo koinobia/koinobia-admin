@@ -764,3 +764,17 @@ textarea.field.nq-body { min-height: 6.5em; resize: vertical; line-height: 1.6; 
 .nq-also { margin-bottom: 8px; }
 .nq-also .btn { text-decoration: none; }
 .fb-text.nq-text { word-break: keep-all; }
+/* 개인정보(요청함·약관 동의)와 앱 오류(2026-12-13, pray-for 061) */
+.pv-part + .pv-part { margin-top: 32px; }
+.pv-part > .tip-row:first-child h2, .pv-part > h2:first-child { margin-top: 8px; }
+.pv-done { margin-top: 14px; }
+.pv-ans { background: var(--surface-2); border-radius: 10px; padding: .6em .8em; display: flex; flex-direction: column; gap: .2em; }
+.pv-ans .hint { margin: 0; }
+.pv-text { min-height: 5em; resize: vertical; }
+.pv-find { flex-wrap: nowrap; }
+.pv-find .field { flex: 1; min-width: 0; }
+.pv-look { margin-top: 14px; }
+.pv-acct { border-top: 1px solid var(--line); padding-top: .6em; display: flex; flex-direction: column; gap: .2em; }
+.pv-acct p { margin: 0; overflow-wrap: anywhere; }
+.er-msg { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em; }
+.er-src { overflow-wrap: anywhere; }

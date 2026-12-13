@@ -6,7 +6,7 @@
   const root = document.getElementById('app');
   const MENU = [
     ['today', '오늘'], ['apply', '교회 신청'], ['church', '교회'], ['accounts', '계정'], ['usage', '이용 통계'],
-    ['feedback', '의견함'], ['inquiry', '문의함'], ['cheers', '응원 글'], ['sums', '합계'], ['books', '교재'], ['community', '공동체'], ['storage', '서버 상태'], ['notice', '공지'], ['news', '소식'], ['log', '운영 기록']
+    ['feedback', '의견함'], ['inquiry', '문의함'], ['cheers', '응원 글'], ['sums', '합계'], ['books', '교재'], ['community', '공동체'], ['privacy', '개인정보'], ['errors', '앱 오류'], ['storage', '서버 상태'], ['notice', '공지'], ['news', '소식'], ['log', '운영 기록']
   ];
   const S = { today: null, sess: null, admin: false, seq: 0, last: 0 };
   const BASE_TITLE = document.title;
@@ -60,12 +60,13 @@
 
   function badge(key) {
     const t = S.today || {};
-    const n = key === 'apply' ? (t.apply && t.apply.pending) : key === 'feedback' ? t.feedback_unread : key === 'community' ? t.reports_new : key === 'inquiry' ? t.inquiry_open : 0;
+    const n = key === 'apply' ? (t.apply && t.apply.pending) : key === 'feedback' ? t.feedback_unread : key === 'community' ? t.reports_new : key === 'inquiry' ? t.inquiry_open
+      : key === 'privacy' ? t.privacy_open : key === 'errors' ? t.errors_new : 0;
     return Number(n) > 0 ? Number(n) : 0;
   }
-  // 브라우저 탭 제목 앞에 할 일 개수(신청 기다림 + 안 읽은 의견 + 새 신고 + 답 기다리는 문의)를 붙인다. 다른 일을 하다가도 알 수 있다
+  // 브라우저 탭 제목 앞에 할 일 개수(신청 기다림 + 안 읽은 의견 + 새 신고 + 답 기다리는 문의 + 끝나지 않은 개인정보 요청)를 붙인다. 다른 일을 하다가도 알 수 있다
   function setTitle() {
-    const n = S.admin ? badge('apply') + badge('feedback') + badge('community') + badge('inquiry') : 0;
+    const n = S.admin ? badge('apply') + badge('feedback') + badge('community') + badge('inquiry') + badge('privacy') : 0;
     document.title = n ? '(' + n + ') ' + BASE_TITLE : BASE_TITLE;
   }
   function menu(cur) {
@@ -220,6 +221,26 @@
       } catch (e) { return my === S.seq && fail(e); }
       if (my !== S.seq) return;
       body = Views.community.render(d);
+    } else if (cur === 'privacy') {
+      let d;
+      try {
+        const r = await Promise.all([api.privacyList(30), api.termsOverview().catch(e => (e && (e.code === 'login' || e.code === 'forbidden') ? Promise.reject(e) : { err: e }))]);
+        d = r[1] && r[1].err ? { list: r[0], terms: null, termsErr: r[1].err.message } : { list: r[0], terms: r[1] };
+      } catch (e) {
+        if (e.code === 'login' || e.code === 'forbidden') return my === S.seq && fail(e);
+        d = { error: e.code === 'sql' ? '서버 SQL 061이 아직 없어요. pray-for docs/setup.md의 안내대로 061_privacy_care.sql을 넣으면 요청함과 약관 동의를 볼 수 있어요.' : (e.message || '불러오지 못했어요.') };
+      }
+      if (my !== S.seq) return;
+      body = Views.privacy.render(d, { changed: list => countChanged('privacy_open', ((list && list.items) || []).filter(i => i.status !== '끝남').length, 'privacy') });
+    } else if (cur === 'errors') {
+      let d;
+      try { d = await api.errorList(null, 7); }
+      catch (e) {
+        if (e.code === 'login' || e.code === 'forbidden') return my === S.seq && fail(e);
+        d = { error: e.code === 'sql' ? '서버 SQL 061이 아직 없어요. pray-for docs/setup.md의 안내대로 061_privacy_care.sql을 넣으면 앱 오류를 볼 수 있어요.' : (e.message || '불러오지 못했어요.') };
+      }
+      if (my !== S.seq) return;
+      body = Views.errors.render(d, { changed: () => api.careCounts().then(c => countChanged('errors_new', Number(c && c.errors_new) || 0, 'errors'), () => {}) });
     } else if (cur === 'storage') {
       let d;
       try {
