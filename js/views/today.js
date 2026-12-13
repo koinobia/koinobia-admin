@@ -1,4 +1,4 @@
-/* 오늘 화면: admin_today 결과를 받은 일 카드 줄로 그린다. 받은 일 개수는 운영 사실이라 5명 미만 가림을 쓰지 않는다. */
+/* 오늘 화면(할 일 판): admin_today 결과를 할 일 카드(기한 있는 일 먼저)와 교회 살피기·지금 상태 줄로 그린다. 받은 일 개수는 운영 사실이라 5명 미만 가림을 쓰지 않는다. */
 (function () {
   const { el } = UI;
   const SW = { off: '꺼짐', admins: '관리자만', on: '켜짐' };
@@ -66,29 +66,52 @@
     return box;
   }
 
+  // 할 일 카드: 이름, 큰 숫자, 한 줄 풀이, 가는 곳. hot이면 기한이 있는 일이라 눈에 띄게(주황 테두리·숫자)
+  function task(label, n, unit, note, go, goText, hot) {
+    return el('a', { class: 'card td-task' + (hot ? ' hot' : ''), href: '#/' + go },
+      el('span', { class: 'td-tl' }, label), el('b', { class: 'td-n' }, n + unit),
+      note ? el('span', { class: 'td-note' }, note) : null, el('span', { class: 'td-go' }, goText));
+  }
+  // 줄 하나(교회 살피기·지금 상태): 점, 이름, 값. warn이면 주황 점
+  function line(label, value, go, warn) {
+    const kids = [el('span', { class: 'td-dot' + (warn ? ' warn' : '') }), el('span', { class: 'td-lt' }, label), el('span', { class: 'td-lv' }, value)];
+    return go ? el('a', { class: 'td-line', href: '#/' + go }, ...kids) : el('div', { class: 'td-line' }, ...kids);
+  }
+  const KDAY = ['일', '월', '화', '수', '목', '금', '토'];
+  function stamp() {
+    const d = new Date(), h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + KDAY[d.getDay()] + '요일 ' + (h < 12 ? '오전 ' : '오후 ') + ((h % 12) || 12) + ':' + m + ' 기준, 5분마다 새로 받아요.';
+  }
+
   function render(t, alerts) {
     const ap = t.apply || {}, ch = t.churches || {}, db = t.db || {}, sw = t.switches || {};
     const pct = num(db.percent);
-    const rows = [];
     const ending = num(t.plan_ending), ended = num(t.plan_ended);   // 042 전 서버는 주지 않는다
-    if (num(ap.pending)) rows.push(row('신청 기다림', num(ap.pending) + '건', 'apply'));
-    if (num(t.feedback_unread)) rows.push(row('안 읽은 의견', num(t.feedback_unread) + '건', 'feedback'));
-    if (num(t.reports_new)) rows.push(row('새 신고', num(t.reports_new) + '건', 'community'));
-    if (num(t.inquiry_open)) rows.push(row('답 기다리는 문의', num(t.inquiry_open) + '건', 'inquiry'));
-    if (num(ch.no_admin)) rows.push(row('활동 관리자가 아직 없는 교회', num(ch.no_admin) + '곳', 'church?f=noadmin'));
-    if (ending) rows.push(row('이용 기간이 30일 안에 끝나는 교회', ending + '곳', 'church?f=ending'));
-    if (ended) rows.push(row('이용 기간이 지난 교회', ended + '곳', 'church?f=ended'));
-    if (num(ch.stopped)) rows.push(row('멈춘 교회', num(ch.stopped) + '곳', 'church?f=stopped'));
-    const kids = [el('h1', null, '오늘')];
-    kids.push(rows.length ? el('div', { class: 'td-rows' }, ...rows) : el('div', { class: 'card' }, el('p', { class: 'msg' }, '오늘 할 일이 없어요.')));
+    // 할 일: 기한이 있는 일(개인정보 요청 10일, 신고 24시간)을 앞에 둔다
+    const tasks = [];
+    const pv = num(t.privacy_open), late = num(t.privacy_late), soon = Math.max(0, num(t.privacy_soon) - late);
+    if (pv) tasks.push(task('개인정보 요청', pv, '건', late ? '기한이 지난 것 ' + late + '건' : soon ? '기한 2일 안 ' + soon + '건' : '받은 날부터 10일 안에', 'privacy', '요청함 열기', late || soon));
+    if (num(t.reports_new)) tasks.push(task('공동체 신고', num(t.reports_new), '건', '24시간 안에 확인해요', 'community', '신고 보기', true));
+    if (num(ap.pending)) tasks.push(task('교회 신청 기다림', num(ap.pending), '건', '', 'apply', '신청 보기'));
+    if (num(t.inquiry_open)) tasks.push(task('답 기다리는 문의', num(t.inquiry_open), '건', '', 'inquiry', '문의함 열기'));
+    if (num(t.feedback_unread)) tasks.push(task('안 읽은 의견', num(t.feedback_unread), '건', '', 'feedback', '의견함 열기'));
+    if (num(t.errors_new)) tasks.push(task('새 앱 오류', num(t.errors_new), '건', '최근 24시간', 'errors', '앱 오류 보기'));
+    const kids = [el('div', { class: 'td-head' }, el('h1', null, '오늘'), el('p', { class: 'hint' }, stamp()))];
+    kids.push(tasks.length ? el('div', { class: 'td-tasks' }, ...tasks) : el('div', { class: 'card' }, el('p', { class: 'msg' }, '지금 할 일이 없어요.')));
+    // 교회 살피기와 지금 상태(PC에서는 두 칸)
+    const look = [];
+    if (num(ch.no_admin)) look.push(line('활동 관리자가 아직 없는 교회', num(ch.no_admin) + '곳', 'church?f=noadmin', true));
+    if (ended) look.push(line('이용 기간이 지난 교회', ended + '곳', 'church?f=ended', true));
+    if (ending) look.push(line('이용 기간이 30일 안에 끝나는 교회', ending + '곳', 'church?f=ending'));
+    if (num(ch.stopped)) look.push(line('멈춘 교회', num(ch.stopped) + '곳', 'church?f=stopped'));
+    const state = [line('저장 공간', pct + '%', 'storage', pct > 70), line('교회', num(ch.total) + '곳 (테스트 ' + num(ch.test) + '곳 포함)', 'church'),
+      ...SWITCHES.map(([k, name]) => line(name, SW[sw[k]] || '알 수 없음', 'church'))];
+    if (sw.usage_track) state.push(line('이용 통계 기록', SW[sw.usage_track] || '알 수 없음', 'church', sw.usage_track === 'off'));
+    kids.push(el('div', { class: 'td-cols' },
+      el('div', null, el('p', { class: 'eyebrow' }, '교회 살피기'), el('div', { class: 'card td-lines' }, ...(look.length ? look : [el('p', { class: 'td-empty' }, '살펴볼 교회가 없어요.')]))),
+      el('div', null, el('p', { class: 'eyebrow' }, '지금 상태'), el('div', { class: 'card td-lines' }, ...state))));
     const as = alertsSection(alerts);
     if (as) kids.push(...as);
-    kids.push(el('p', { class: 'eyebrow' }, '지금 상태'));
-    kids.push(el('div', { class: 'td-rows' },
-      row('저장 공간', pct + '%', 'storage', pct > 70),
-      row('교회', num(ch.total) + '곳 (테스트 ' + num(ch.test) + '곳 포함)', 'church'),
-      ...SWITCHES.map(([k, name]) => row(name, SW[sw[k]] || '알 수 없음', 'church'))));
-    if (sw.usage_track === 'off' && (alerts == null || alerts === 'sql')) kids.push(el('p', { class: 'hint' }, '이용 통계 기록이 꺼져 있어요.'));
     kids.push(guide());
     return el('section', null, ...kids);
   }
