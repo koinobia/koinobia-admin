@@ -242,6 +242,10 @@
     leaveReasons: months => rpc('admin_leave_reasons', { p_months: Number(months) || 12 }),
     cheerList: before => rpc('didako_support_cheer_list', { p_before: before == null ? null : Number(before), p_limit: 50 }),
     communityHealth: () => rpc('admin_community_health'),
+    // 공동체 목록(pray-for 062). o = {app: koide·didako, status: 열림·끝맺음·닫음, q: 이름이나 모임장 이메일 일부, limit, offset}. 만든 날 최신순 하나뿐이다(순위 정렬 없음).
+    // 줄마다 app·id·name·status·months·ends_on·created_at·closed_at·closed_by·members·waiting·leader_email·reports·reports_new, summary는 앱별 합계. 서버 SQL 062가 없으면 code:'sql'로 실패한다
+    communityList: o => rpc('admin_community_list', { p_app: (o && o.app) || null, p_status: (o && o.status) || null, p_q: (o && o.q) || null,
+      p_limit: Number(o && o.limit) || 50, p_offset: Number(o && o.offset) || 0 }),
     // 새 신고가 있는 공동체. 코이데(pray-for 036·050)와 디다코(gbs 042)를 합쳐 오래된 신고 순으로 준다. 줄마다 app이 'koide'나 'didako'다.
     // 디다코 서버 SQL이 없으면 코이데만 준다(missingDidako: true)
     communityReports: async () => {
