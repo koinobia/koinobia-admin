@@ -54,7 +54,23 @@
   const logs = [{ at: '2026-11-18T09:30:00+09:00', action: 'setting', target: 'church_apply=on' }, { at: '2026-11-17T20:05:00+09:00', action: 'church-create', target: 'c3' },
     { at: '2026-11-16T11:00:00+09:00', action: 'church-plan', target: 'c4=무료' }, { at: '2026-11-15T10:20:00+09:00', action: 'church-state', target: 'c2=멈춤' },
     { at: '2026-11-14T16:45:00+09:00', action: 'invite', target: 'c4' }, { at: '2026-11-12T09:10:00+09:00', action: 'setting', target: 'usage_track=off' }, { at: '2025-12-30T09:00:00+09:00', action: 'church-rename', target: 'c1' }];
-  const putLog = (action, target) => { logs.unshift({ at: new Date().toISOString(), action, target }); };
+  // 운영 기록 쪽 넘기기(056): 지어낸 60여 건. id는 클수록 새것, who는 한 운영자의 이메일 전체('' 이면 알 수 없음). ?demo=empty는 기록 없음
+  const WHO = ['admin1@example.com', 'admin2@example.com', ''];
+  const pageLogs = mode === 'empty' ? [] : (() => {
+    const acts = [['setting', 'church_apply=on'], ['church-create', 'c3'], ['church-plan', 'c4=무료'], ['church-state', 'c2=멈춤'], ['invite', 'c4'], ['code-add', 'c1'], ['code-stop', 'c1'], ['church-rename', 'c1'],
+      ['news-save', ''], ['report_done', 'c1'], ['member_remove', 'c1'], ['admin_set', 'koide:c1'], ['account_suspend', 'days=7,reason=report'], ['account_unsuspend', ''], ['usage-collect-log', 'note='],
+      ['account_delete', 'provider=kakao'], ['app_admin_add', ''], ['news-delete', ''], ['apply-delete', 'status=거절'], ['setting', 'usage_track=off'], ['church-delete', 'kind=테스트'], ['admin_unset', 'didako:c2']];
+    return Array.from({ length: 63 }, (_, i) => { const a = acts[(i * 7) % acts.length]; return { id: 63 - i, at: new Date(Date.now() - (i * 11 + 3) * 36e5 * (1 + i / 9)).toISOString(), action: a[0], target: a[1], who: WHO[i % 3] }; });
+  })();
+  const putLog = (action, target) => {
+    logs.unshift({ at: new Date().toISOString(), action, target });
+    pageLogs.unshift({ id: (pageLogs[0] ? pageLogs[0].id : 0) + 1, at: new Date().toISOString(), action, target, who: 'admin1@example.com' });
+  };
+  // 계정 잠시 막기(056). 지어낸 계정 하나(kihoon)는 처음부터 막혀 있다
+  const SUSP_REASONS = ['report', 'abuse', 'spam', 'other'];
+  const suspended = mode === 'empty' ? {} : { 'a3000000-0000-4000-8000-000000000003': { until: new Date(Date.now() + 5 * 864e5).toISOString(), reason: 'abuse', at: new Date(Date.now() - 2 * 864e5).toISOString() } };
+  // 운영자 2단계 로그인(056): ?demo=mfa 처음 등록하는 화면, ?demo=mfacode 번호만 넣는 화면. 번호는 123456만 맞는다
+  let mfaNeed = mode === 'mfa' ? 'enroll' : mode === 'mfacode' ? 'verify' : 'none';
   churches.forEach(c => c.codes.forEach(x => usedCodes.push(x.code)));
   const normCode = v => String(v || '').toUpperCase().replace(/[^A-Z0-9가-힣]/g, '');
   const cList = () => ({ items: JSON.parse(JSON.stringify(churches)).map(c => { if (q.has('no042')) { delete c.plan; delete c.plan_until; delete c.plan_note; } return c; }) });
@@ -502,8 +518,12 @@
     if (!bkOk(a.p_book)) throw bad('올바르지 않은 요청이에요.');
   };
   const clone = v => JSON.parse(JSON.stringify(v));
+  const MFA_QR = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21" shape-rendering="crispEdges"><rect width="21" height="21" fill="#fff"/><path fill="#000" d="M1 1h7v7H1zM13 1h7v7h-7zM1 13h7v7H1zM3 3v3h3V3zM15 3v3h3V3zM3 15v3h3v-3zM10 1h2v2h-2zM10 5h2v3h-2zM9 10h3v2H9zM13 10h2v3h-2zM16 12h4v2h-4zM10 14h3v2h-3zM14 16h2v4h-2zM18 17h2v3h-2zM10 18h2v2h-2z"/></svg>');
   window.AdminDemo = {
     mode,
+    mfaState: () => Promise.resolve({ need: mfaNeed, factorId: 'demo-factor' }),
+    mfaEnroll: () => Promise.resolve({ factorId: 'demo-factor', qr: MFA_QR, secret: 'DEMOSECRETEXAMPLE234567ABCD' }),
+    mfaVerify: code => (String(code) === '123456' ? (mfaNeed = 'none', Promise.resolve(true)) : Promise.reject({ code: 'bad', message: '번호가 맞지 않아요. 인증 앱의 새 번호를 넣어 주세요.' })),
     rpc: (name, a) => new Promise((ok, no) => setTimeout(() => {
       if (mode === 'out') return no(err('28000', 'login', 401));
       if (mode === 'error' && !failed) { failed = true; return no(err('XX000', 'internal', 500)); }
@@ -746,6 +766,29 @@
         }
         if (name === 'admin_church_list') return ok(cList());
         if (name === 'admin_setting_list') return ok(sList());
+        if (name === 'admin_log_page') {
+          if (q.has('no056')) throw err('PGRST202', 'not found', 404);
+          const lim = Math.min(200, Number(a.p_limit) || 50), acts = a.p_actions || [];
+          const rows = pageLogs.filter(x => (a.p_before == null || x.id < Number(a.p_before)) && (!acts.length || acts.includes(x.action)));
+          return ok({ items: clone(rows.slice(0, lim)), more: rows.length > lim });
+        }
+        if (/^admin_account_(suspend|unsuspend|suspended)$/.test(name)) {
+          if (q.has('no056')) throw err('PGRST202', 'not found', 404);
+          if (name === 'admin_account_suspended') return ok({ items: Object.keys(suspended).map(uid => Object.assign({ uid }, suspended[uid])) });
+          const ac = accts.find(x => x.uid === a.p_uid);
+          if (!ac) throw bad('계정을 찾지 못했어요.');
+          if (name === 'admin_account_unsuspend') {
+            if (!suspended[ac.uid]) throw bad('막혀 있지 않은 계정이에요.');
+            delete suspended[ac.uid]; putLog('account_unsuspend', ''); return ok({ ok: true });
+          }
+          if (ac.uid === ME || ac.app_admin) throw bad('운영자 계정은 막을 수 없어요.');
+          const days = Number(a.p_days);
+          if (!(days >= 1 && days <= 365)) throw bad('기간은 1~365일이에요.');
+          if (!SUSP_REASONS.includes(a.p_reason)) throw bad('이유를 골라 주세요.');
+          const until = new Date(Date.now() + days * 864e5).toISOString();
+          suspended[ac.uid] = { until, reason: a.p_reason, at: new Date().toISOString() }; putLog('account_suspend', 'days=' + days + ',reason=' + a.p_reason);
+          return ok({ ok: true, until });
+        }
         if (name === 'admin_log_list') return ok({ items: JSON.parse(JSON.stringify(logs.slice(0, Math.min(200, Number(a.p_limit) || 50)))) });
         if (name === 'admin_setting_set') {
           if (!allowed[a.p_key]) throw bad('바꿀 수 없는 스위치예요.');

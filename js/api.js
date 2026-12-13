@@ -23,11 +23,13 @@
   function convert(err, status) {
     const msg = String(err && err.message || ''), sql = String(err && err.code || '');
     if (msg === 'login' || sql === '28000' || status === 401) return fail('login', '로그인이 필요해요.');
-    let m = /^forbidden: ([\s\S]*)$/.exec(msg) || /^bad: (앱 관리자만[\s\S]*)$/.exec(msg);
+    let m = /^mfa: ([\s\S]*)$/.exec(msg);
+    if (m) return fail('mfa', m[1]);
+    m = /^forbidden: ([\s\S]*)$/.exec(msg) || /^bad: (앱 관리자만[\s\S]*)$/.exec(msg);
     if (m) return fail('forbidden', m[1]);
     m = /^(bad|busy): ([\s\S]*)$/.exec(msg);
     if (m) return fail(m[1], m[2]);
-    if (sql === 'PGRST202' || status === 404) return fail('sql', '서버 SQL이 아직 없어요. docs/setup.md의 안내대로 036·037·040·045·051 중 필요한 번호를 넣어 주세요(교재는 디다코 005·007·034).');
+    if (sql === 'PGRST202' || status === 404) return fail('sql', '서버 SQL이 아직 없어요. docs/setup.md의 안내대로 036·037·040·045·051·056 중 필요한 번호를 넣어 주세요(교재는 디다코 005·007·034).');
     if (sql === '57014') return fail('slow', '서버가 시간 안에 답하지 못했어요. 기간을 줄여 보세요.');
     if (status === 0 || /fetch|network|abort/i.test(msg + String(err && err.name || ''))) return fail('net', '서버가 답하지 않아요. 잠시 뒤 다시 해 주세요.');
     return fail('bad', '서버가 받지 못했어요. 잠시 뒤 다시 해 주세요.');
@@ -171,6 +173,49 @@
     settingList: () => rpc('admin_setting_list'),
     settingSet: (key, value) => rpc('admin_setting_set', { p_key: key, p_value: value }),
     logList: limit => rpc('admin_log_list', { p_limit: limit || 50 }),
+    // 운영 기록 쪽 넘기기(056). o = {limit, before(앞서 본 마지막 번호), actions(종류 이름 배열)}. 줄마다 who는 한 운영자의 이메일 전체(없으면 ''). 서버 SQL 056이 없으면 code:'sql'로 실패한다
+    logPage: o => rpc('admin_log_page', { p_limit: (o && o.limit) || 50, p_before: o && o.before != null ? Number(o.before) : null, p_actions: o && o.actions && o.actions.length ? o.actions : null }),
+    // 계정 잠시 막기(056). 이유는 report·abuse·spam·other, 기간은 1~365일. 막힌 계정 목록은 {items:[{uid, until, reason, at}]}
+    accountSuspend: (uid, days, reason) => rpc('admin_account_suspend', { p_uid: uid, p_days: days, p_reason: reason }),
+    accountUnsuspend: uid => rpc('admin_account_unsuspend', { p_uid: uid }),
+    accountSuspended: () => rpc('admin_account_suspended'),
+    // 운영자 2단계 로그인(056): 앱 관리자는 로그인한 뒤 인증 앱(TOTP)의 번호를 한 번 더 확인해야 서버 함수가 열린다. 비밀(secret)·토큰은 화면에만 두고 콘솔에 찍지 않는다
+    // 돌려주는 값: {need: 'none'|'enroll'|'verify', factorId}
+    async mfaState() {
+      if (DEMO) return DEMO.mfaState();
+      try {
+        const a = sb().auth.mfa;
+        const lv = await a.getAuthenticatorAssuranceLevel();
+        if (lv.error) throw lv.error;
+        if (lv.data && lv.data.currentLevel === 'aal2') return { need: 'none', factorId: '' };
+        const fs = await a.listFactors();
+        if (fs.error) throw fs.error;
+        const ok = ((fs.data && fs.data.totp) || []).find(f => f.status === 'verified');
+        return ok ? { need: 'verify', factorId: ok.id } : { need: 'enroll', factorId: '' };
+      } catch (e) { throw fail('net', '2단계 로그인 상태를 확인하지 못했어요. 잠시 뒤 다시 해 주세요.'); }
+    },
+    // 등록 시작: 이전에 등록하다 멈춘 것을 치우고 새로 만든다. {factorId, qr(그림 주소), secret(직접 넣을 글자)}
+    async mfaEnroll() {
+      if (DEMO) return DEMO.mfaEnroll();
+      try {
+        const a = sb().auth.mfa;
+        const fs = await a.listFactors();
+        const stale = ((fs.data && fs.data.all) || []).filter(f => f.factor_type === 'totp' && f.status !== 'verified');
+        for (const f of stale) { try { await a.unenroll({ factorId: f.id }); } catch (x) { /* 못 치워도 새로 만든다 */ } }
+        const r = await a.enroll({ factorType: 'totp', friendlyName: '운영자 사이트 ' + Date.now() });
+        if (r.error || !r.data || !r.data.totp) throw r.error || new Error('enroll');
+        return { factorId: r.data.id, qr: r.data.totp.qr_code, secret: r.data.totp.secret };
+      } catch (e) { throw fail('net', '2단계 로그인을 켜지 못했어요. 잠시 뒤 다시 해 주세요.'); }
+    },
+    // 번호 확인. 맞으면 이 로그인이 2단계 확인을 마친 상태(aal2)로 바뀐다
+    async mfaVerify(factorId, code) {
+      if (DEMO) return DEMO.mfaVerify(code);
+      let r;
+      try { r = await sb().auth.mfa.challengeAndVerify({ factorId, code: String(code || '').trim() }); }
+      catch (e) { throw fail('net', '서버가 답하지 않아요. 잠시 뒤 다시 해 주세요.'); }
+      if (r.error) throw fail('bad', '번호가 맞지 않아요. 인증 앱의 새 번호를 넣어 주세요.');
+      return true;
+    },
     // 의견함·공동체 점검·저장 공간(036). 의견·신고 글은 운영자가 읽으라고 받은 것이라 화면 메모리에서만 쓴다
     feedbackList: (limit, unreadOnly) => rpc('admin_feedback_list', { p_limit: limit, p_unread_only: !!unreadOnly }),
     feedbackRead: id => rpc('admin_feedback_mark_read', { p_id: id }),
