@@ -34,5 +34,62 @@
         el('button', { class: 'btn ghost wide', type: 'button', onclick: onLogout }, '로그아웃')));
   }
 
-  window.Auth = { loginView, notAdminView };
+  // 2단계 로그인 번호 칸과 [완료]: 여섯 자리가 될 때만 켜지고, 누르는 동안 막고, 틀리면 카드 안에 오류 글을 보인다
+  function codeParts(onVerify) {
+    const err = el('p', { class: 'err', role: 'alert', hidden: true });
+    const inp = el('input', { class: 'field mfa-code', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', placeholder: '여섯 자리 번호', 'aria-label': '인증 앱의 여섯 자리 번호' });
+    const go = el('button', { class: 'btn wide', type: 'button', disabled: true }, '완료');
+    let busy = false;
+    const ready = () => /^\d{6}$/.test(inp.value);
+    async function run() {
+      if (busy || !ready()) return;
+      busy = true; go.disabled = true; inp.disabled = true; err.hidden = true;
+      try { await onVerify(inp.value); }
+      catch (e) {
+        busy = false; inp.disabled = false; go.disabled = !ready();
+        err.textContent = (e && e.message) || '확인하지 못했어요. 잠시 뒤 다시 해 주세요.'; err.hidden = false; inp.select();
+      }
+    }
+    inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); go.disabled = busy || !ready(); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+    go.addEventListener('click', run);
+    return { inp, go, err };
+  }
+
+  // 2단계 로그인 처음 켜기: QR(또는 글자)로 인증 앱에 등록한 뒤 앱에 뜬 여섯 자리 번호를 넣는다
+  function mfaEnrollView(info, onVerify, onLogout) {
+    const { inp, go, err } = codeParts(onVerify);
+    const secret = String(info && info.secret || '');
+    return el('div', { class: 'gate' },
+      el('h1', null, '코이노비아 앱 관리'),
+      el('div', { class: 'card' },
+        UI.withInfo(el('p', { class: 'msg' }, el('b', null, '2단계 로그인 켜기')),
+          '운영자 사이트는 회원 삭제가 되는 곳이라 로그인한 뒤 휴대폰 인증 앱의 번호를 한 번 더 확인해요. Google Authenticator, Microsoft Authenticator 같은 인증 앱에서 그림(QR)을 찍어 주세요. 찍을 수 없으면 아래 글자를 직접 넣어요. 휴대폰을 잃어버리면 Claude에게 2단계 로그인을 다시 등록하게 해 달라고 하세요.',
+          { label: '2단계 로그인 도움말' }),
+        el('img', { class: 'mfa-qr', src: String(info && info.qr || ''), alt: '인증 앱에 등록할 그림', width: '200', height: '200' }),
+        el('p', { class: 'aa-code mfa-secret' }, secret),
+        el('button', { class: 'btn small ghost', type: 'button', onclick: async () => {
+          try { await navigator.clipboard.writeText(secret); toast('글자를 복사했어요.'); }
+          catch (e) { toast('복사하지 못했어요. 글자를 길게 눌러 복사해 주세요.'); }
+        } }, '복사'),
+        inp, err, go,
+        el('button', { class: 'btn ghost wide', type: 'button', onclick: onLogout }, '로그아웃')));
+  }
+
+  // 2단계 로그인 번호 확인: 이미 켜 둔 운영자가 인증 앱의 번호만 넣는다
+  function mfaCodeView(onVerify, onLogout) {
+    const { inp, go, err } = codeParts(onVerify);
+    const view = el('div', { class: 'gate' },
+      el('h1', null, '코이노비아 앱 관리'),
+      el('div', { class: 'card' },
+        UI.withInfo(el('p', { class: 'msg' }, el('b', null, '2단계 확인')),
+          '인증 앱에 보이는 여섯 자리 번호를 넣어 주세요. 휴대폰을 잃어버리면 Claude에게 2단계 로그인을 다시 등록하게 해 달라고 하세요.',
+          { label: '2단계 확인 도움말' }),
+        inp, err, go,
+        el('button', { class: 'btn ghost wide', type: 'button', onclick: onLogout }, '로그아웃')));
+    setTimeout(() => inp.focus(), 0);
+    return view;
+  }
+
+  window.Auth = { loginView, notAdminView, mfaEnrollView, mfaCodeView };
 })();

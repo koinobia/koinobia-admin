@@ -23,11 +23,13 @@
   function convert(err, status) {
     const msg = String(err && err.message || ''), sql = String(err && err.code || '');
     if (msg === 'login' || sql === '28000' || status === 401) return fail('login', '로그인이 필요해요.');
-    let m = /^forbidden: ([\s\S]*)$/.exec(msg) || /^bad: (앱 관리자만[\s\S]*)$/.exec(msg);
+    let m = /^mfa: ([\s\S]*)$/.exec(msg);
+    if (m) return fail('mfa', m[1]);
+    m = /^forbidden: ([\s\S]*)$/.exec(msg) || /^bad: (앱 관리자만[\s\S]*)$/.exec(msg);
     if (m) return fail('forbidden', m[1]);
     m = /^(bad|busy): ([\s\S]*)$/.exec(msg);
     if (m) return fail(m[1], m[2]);
-    if (sql === 'PGRST202' || status === 404) return fail('sql', '서버 SQL이 아직 없어요. docs/setup.md의 안내대로 036·037·040·045·051 중 필요한 번호를 넣어 주세요(교재는 디다코 005·007·034).');
+    if (sql === 'PGRST202' || status === 404) return fail('sql', '서버 SQL이 아직 없어요. docs/setup.md의 안내대로 036·037·040·045·051·056·058 중 필요한 번호를 넣어 주세요(교재는 디다코 005·007·034).');
     if (sql === '57014') return fail('slow', '서버가 시간 안에 답하지 못했어요. 기간을 줄여 보세요.');
     if (status === 0 || /fetch|network|abort/i.test(msg + String(err && err.name || ''))) return fail('net', '서버가 답하지 않아요. 잠시 뒤 다시 해 주세요.');
     return fail('bad', '서버가 받지 못했어요. 잠시 뒤 다시 해 주세요.');
@@ -141,6 +143,8 @@
     applyMake: (id, name, code, dept) => rpc('church_apply_make', { p_id: id, p_name: name, p_code: code, p_dept: dept }),
     applyReject: (id, reason) => rpc('church_apply_reject', { p_id: id, p_reason: reason || '' }),
     applyGiveAdmin: id => rpc('church_apply_give_admin', { p_id: id }),
+    // 신청서 한 줄 지우기(055). 대기·만듦·거절 어느 것이든. 만든 교회는 그대로 둔다
+    applyDelete: id => rpc('church_apply_admin_delete', { p_id: id }),
     // 교회 목록·스위치(036). 사람 이름·계정 번호는 오지 않는다
     churchList: () => rpc('admin_church_list'),
     churchCreate: (name, kind, code, dept) => rpc('admin_church_create', { p_name: name, p_kind: kind, p_code: code, p_dept: dept }),
@@ -150,6 +154,9 @@
     churchState: (id, status) => rpc('admin_church_state', { p_id: id, p_status: status }),
     churchCode: (id, code, op) => rpc('admin_church_code', { p_id: id, p_code: code, p_op: op }),
     churchInvite: id => rpc('admin_church_invite', { p_id: id }),
+    // 교회 삭제(055). 확인은 지워질 것의 개수를 돌려준다. 지우기는 확인 글(교회 이름 그대로)이 맞아야 서버가 지운다
+    churchDeleteCheck: id => rpc('admin_church_delete_check', { p_id: id }),
+    churchDelete: (id, confirm) => rpc('admin_church_delete', { p_id: id, p_confirm: confirm }),
     // 계정(pray-for 051·053): 두 앱에 가입한 계정의 합계·목록(이메일 전체, 서버가 찾기·정렬·거르기)과 교회 관리자(전체 범위) 지정·해제, 회원 삭제. app은 'koide'나 'didako'.
     // 목록 o = {q, limit, offset, sort: new·old·seen·email, app, provider, role: church_admin·app_admin·none, church: in·out}. 서버 SQL 051이 없으면 code:'sql'로 실패한다
     accountSummary: () => rpc('admin_account_summary'),
@@ -175,10 +182,57 @@
     settingList: () => rpc('admin_setting_list'),
     settingSet: (key, value) => rpc('admin_setting_set', { p_key: key, p_value: value }),
     logList: limit => rpc('admin_log_list', { p_limit: limit || 50 }),
+    // 운영 기록 쪽 넘기기(056). o = {limit, before(앞서 본 마지막 번호), actions(종류 이름 배열)}. 줄마다 who는 한 운영자의 이메일 전체(없으면 ''). 서버 SQL 056이 없으면 code:'sql'로 실패한다
+    logPage: o => rpc('admin_log_page', { p_limit: (o && o.limit) || 50, p_before: o && o.before != null ? Number(o.before) : null, p_actions: o && o.actions && o.actions.length ? o.actions : null }),
+    // 계정 잠시 막기(056). 이유는 report·abuse·spam·other, 기간은 1~365일. 막힌 계정 목록은 {items:[{uid, until, reason, at}]}
+    accountSuspend: (uid, days, reason) => rpc('admin_account_suspend', { p_uid: uid, p_days: days, p_reason: reason }),
+    accountUnsuspend: uid => rpc('admin_account_unsuspend', { p_uid: uid }),
+    accountSuspended: () => rpc('admin_account_suspended'),
+    // 운영자 2단계 로그인(056): 앱 관리자는 로그인한 뒤 인증 앱(TOTP)의 번호를 한 번 더 확인해야 서버 함수가 열린다. 비밀(secret)·토큰은 화면에만 두고 콘솔에 찍지 않는다
+    // 돌려주는 값: {need: 'none'|'enroll'|'verify', factorId}
+    async mfaState() {
+      if (DEMO) return DEMO.mfaState();
+      try {
+        const a = sb().auth.mfa;
+        const lv = await a.getAuthenticatorAssuranceLevel();
+        if (lv.error) throw lv.error;
+        if (lv.data && lv.data.currentLevel === 'aal2') return { need: 'none', factorId: '' };
+        const fs = await a.listFactors();
+        if (fs.error) throw fs.error;
+        const ok = ((fs.data && fs.data.totp) || []).find(f => f.status === 'verified');
+        return ok ? { need: 'verify', factorId: ok.id } : { need: 'enroll', factorId: '' };
+      } catch (e) { throw fail('net', '2단계 로그인 상태를 확인하지 못했어요. 잠시 뒤 다시 해 주세요.'); }
+    },
+    // 등록 시작: 이전에 등록하다 멈춘 것을 치우고 새로 만든다. {factorId, qr(그림 주소), secret(직접 넣을 글자)}
+    async mfaEnroll() {
+      if (DEMO) return DEMO.mfaEnroll();
+      try {
+        const a = sb().auth.mfa;
+        const fs = await a.listFactors();
+        const stale = ((fs.data && fs.data.all) || []).filter(f => f.factor_type === 'totp' && f.status !== 'verified');
+        for (const f of stale) { try { await a.unenroll({ factorId: f.id }); } catch (x) { /* 못 치워도 새로 만든다 */ } }
+        const r = await a.enroll({ factorType: 'totp', friendlyName: '운영자 사이트 ' + Date.now() });
+        if (r.error || !r.data || !r.data.totp) throw r.error || new Error('enroll');
+        return { factorId: r.data.id, qr: r.data.totp.qr_code, secret: r.data.totp.secret };
+      } catch (e) { throw fail('net', '2단계 로그인을 켜지 못했어요. 잠시 뒤 다시 해 주세요.'); }
+    },
+    // 번호 확인. 맞으면 이 로그인이 2단계 확인을 마친 상태(aal2)로 바뀐다
+    async mfaVerify(factorId, code) {
+      if (DEMO) return DEMO.mfaVerify(code);
+      let r;
+      try { r = await sb().auth.mfa.challengeAndVerify({ factorId, code: String(code || '').trim() }); }
+      catch (e) { throw fail('net', '서버가 답하지 않아요. 잠시 뒤 다시 해 주세요.'); }
+      if (r.error) throw fail('bad', '번호가 맞지 않아요. 인증 앱의 새 번호를 넣어 주세요.');
+      return true;
+    },
     // 의견함·공동체 점검·저장 공간(036). 의견·신고 글은 운영자가 읽으라고 받은 것이라 화면 메모리에서만 쓴다
     feedbackList: (limit, unreadOnly) => rpc('admin_feedback_list', { p_limit: limit, p_unread_only: !!unreadOnly }),
     feedbackRead: id => rpc('admin_feedback_mark_read', { p_id: id }),
     // 디다코 함께하기 응원 글(gbs supabase/037). before: 앞서 본 마지막 번호(없으면 맨 새 글부터). 한 번에 50건
+    // 합계(서버 060): 교회마다 이번 주 쓴 사람, 후원 합계, 탈퇴 이유 합계(최근 months달). 1~4명은 서버가 {n:null, small:true}로 가린다
+    churchUsage: () => rpc('admin_church_usage'),
+    supportSums: () => rpc('admin_support_sums'),
+    leaveReasons: months => rpc('admin_leave_reasons', { p_months: Number(months) || 12 }),
     cheerList: before => rpc('didako_support_cheer_list', { p_before: before == null ? null : Number(before), p_limit: 50 }),
     communityHealth: () => rpc('admin_community_health'),
     // 새 신고가 있는 공동체. 코이데(pray-for 036·050)와 디다코(gbs 042)를 합쳐 오래된 신고 순으로 준다. 줄마다 app이 'koide'나 'didako'다.
@@ -207,6 +261,11 @@
     communityReportDone: (id, app) => rpc(app === 'didako' ? 'didako_admin_cm_report_done' : 'admin_community_report_done', { p_id: id }),
     communityMemberRemove: (id, member, app) => rpc(app === 'didako' ? 'didako_admin_cm_member_remove' : 'admin_community_member_remove', { p_id: id, p_member: member }),
     dbSize: () => rpc('admin_db_size'),
+    // 서버 상태(058): DB·파일 용량, 계정 수, 마지막으로 앱을 쓴 때, 접속 수, 자동 작업 실패, 앱 오류 사건 수, 밀린 알림. 숫자와 상태만 온다(사람 번호·이메일 없음)
+    serverStatus: () => rpc('admin_server_status'),
+    // 백업(058): 정해 둔 표 목록과 줄 수(부르면 운영 기록에 '백업'이 남는다), 표 하나의 한 쪽(next가 null이면 끝). 운영자 사이트에서 이미 볼 수 있는 표만 준다
+    backupList: () => rpc('admin_backup_list'),
+    backupPage: (key, offset) => rpc('admin_backup_page', { p_key: key, p_offset: offset || 0 }),
     // 소식 글(045). 대문 사이트에 올릴 공개 글이라 기록 내용이 아니다. 서버 SQL 045가 없으면 code:'sql'로 실패한다. 날짜는 'YYYY-MM-DD'
     newsList: () => rpc('admin_news_list'),
     // 종류(공지·개발 노트)·앱 이름·참고 자료는 서버 SQL 046부터다. a.old(목록에 v가 없는 045 서버)면 보내지 않는다
@@ -240,6 +299,7 @@
         ['051', '계정 목록과 교회 관리자 지정', () => rpc('admin_account_summary')],
         ['053', '계정 표 보기와 회원 삭제', () => rpc('admin_account_list', { p_q: null, p_limit: 1, p_offset: 0, p_sort: 'email' })],
         ['054', '운영자 넣고 빼기', async () => { try { await rpc('admin_app_admin_set', { p_uid: '00000000-0000-0000-0000-000000000000', p_confirm: '' }); } catch (e) { if (e && e.code === 'sql') throw e; } }],
+        ['058', '서버 상태와 백업', () => rpc('admin_server_status')],
         ['059', '나쁜 말 목록과 기능 켜고 끄기', () => rpc('admin_feature_list')]
       ];
       return Promise.all(probes.map(async ([num, use, call]) => {

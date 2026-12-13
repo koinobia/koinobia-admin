@@ -6,7 +6,7 @@
   const root = document.getElementById('app');
   const MENU = [
     ['today', '오늘'], ['apply', '교회 신청'], ['church', '교회'], ['accounts', '계정'], ['usage', '이용 통계'],
-    ['feedback', '의견함'], ['cheers', '응원 글'], ['books', '교재'], ['community', '공동체'], ['words', '나쁜 말'], ['features', '기능'], ['storage', '저장 공간'], ['news', '소식']
+    ['feedback', '의견함'], ['cheers', '응원 글'], ['sums', '합계'], ['books', '교재'], ['community', '공동체'], ['words', '나쁜 말'], ['features', '기능'], ['storage', '서버 상태'], ['news', '소식'], ['log', '운영 기록']
   ];
   const S = { today: null, sess: null, admin: false, seq: 0, last: 0 };
   const BASE_TITLE = document.title;
@@ -15,12 +15,22 @@
 
   const loading = () => el('p', { class: 'loading' }, '불러오는 중…');
   function paint(node) { root.replaceChildren(node); setTitle(); }
-  function errorView(msg, retry) {
+  function errorView(msg, retry, net) {
     return el('div', { class: 'gate' }, el('h1', null, '코이노비아 앱 관리'),
       el('div', { class: 'card' },
         el('p', { class: 'msg' }, msg || '불러오지 못했어요.'),
+        net ? sleepHint() : null,
         el('button', { class: 'btn wide', type: 'button', onclick: retry }, '다시 해 보기'),
         el('button', { class: 'btn ghost wide', type: 'button', onclick: logout }, '로그아웃')));
+  }
+
+  // 서버가 답하지 않을 때: 무료 요금제는 7일 동안 아무도 안 쓰면 잠든다. 깨우는 곳(Supabase 콘솔)을 알려 준다
+  function sleepHint() {
+    const ref = (/^https:\/\/([a-z0-9]+)\.supabase\.co/.exec(CFG.SUPABASE_URL || '') || [])[1];
+    if (!ref) return null;
+    return el('p', { class: 'hint' }, '계속 안 되면 서버가 잠들었을 수 있어요. ',
+      el('a', { class: 'link inline', href: 'https://supabase.com/dashboard/project/' + ref, target: '_blank', rel: 'noopener' }, 'Supabase 콘솔'),
+      '에서 깨워 주세요(Restore).');
   }
 
   async function showLogin(msg) {
@@ -39,8 +49,13 @@
   function showNotAdmin() { S.admin = false; setTitle(); paint(Auth.notAdminView(S.sess, logout)); }
   function fail(e) {
     if (e.code === 'login') return showLogin();
+    if (e.code === 'mfa') {   // 2단계 확인을 마치지 않았다: 상태를 다시 보고 2단계 화면으로 보낸다
+      // 브라우저는 확인을 마쳤다고 보는데 서버가 계속 mfa라고 하면 끝없이 돈다: 방금(15초 안) 통과했으면 멈추고 안내한다
+      if (S.mfaOkAt && Date.now() - S.mfaOkAt < 15000) return paint(errorView('2단계 확인이 서버와 맞지 않아요. 로그아웃한 뒤 다시 로그인해 주세요.', load));
+      return load();
+    }
     if (e.code === 'forbidden') return showNotAdmin();
-    paint(errorView(e.message, load));
+    paint(errorView(e.message, load, e.code === 'net' || e.code === 'slow'));
   }
 
   function badge(key) {
@@ -119,18 +134,20 @@
     } else if (cur === 'church') {
       let d;
       try {
-        const r = await Promise.all([api.settingList(), api.churchList(), api.logList().catch(() => null)]);
-        d = { settings: r[0], churches: r[1], log: r[2] };
+        // 이번 주 숫자(060)는 못 받아도 교회 화면은 그대로 그린다(그 줄만 빠진다)
+        const r = await Promise.all([api.settingList(), api.churchList(), api.logList().catch(() => null), api.churchUsage().catch(e => (e && (e.code === 'login' || e.code === 'forbidden') ? Promise.reject(e) : null))]);
+        d = { settings: r[0], churches: r[1], log: r[2], usage: r[3] };
       } catch (e) { return my === S.seq && fail(e); }
       if (my !== S.seq) return;
       body = Views.churches.render(d);
     } else if (cur === 'accounts') {
       let d;
       try {
-        const r = await Promise.all([api.accountSummary(), api.accountList({ limit: Views.accounts.pageSize(), sort: Views.accounts.sortPref() }), api.churchList()]);
-        d = { summary: r[0], list: r[1], churches: r[2] };
+        const r = await Promise.all([api.accountSummary(), api.accountList({ limit: Views.accounts.pageSize(), sort: Views.accounts.sortPref() }), api.churchList(),
+          api.accountSuspended().catch(e => (e && (e.code === 'login' || e.code === 'forbidden' || e.code === 'mfa') ? Promise.reject(e) : null))]);
+        d = { summary: r[0], list: r[1], churches: r[2], suspended: r[3] };   // suspended가 null이면 서버 SQL 056이 없는 것
       } catch (e) {
-        if (e.code === 'login' || e.code === 'forbidden') return my === S.seq && fail(e);
+        if (e.code === 'login' || e.code === 'forbidden' || e.code === 'mfa') return my === S.seq && fail(e);
         d = { error: e.code === 'sql' ? '서버 SQL 053이 아직 없어요. pray-for docs/setup.md의 안내대로 053_admin_accounts_full.sql까지 넣으면 계정을 볼 수 있어요.' : (e.message || '불러오지 못했어요.') };
       }
       if (my !== S.seq) return;
@@ -152,6 +169,8 @@
       }
       if (my !== S.seq) return;
       body = Views.cheers.render(d);
+    } else if (cur === 'sums') {
+      body = Views.sums.render();
     } else if (cur === 'books') {
       let d;
       try {
@@ -182,7 +201,11 @@
       body = Views[cur].render(d);
     } else if (cur === 'storage') {
       let d;
-      try { d = await api.dbSize(); } catch (e) { return my === S.seq && fail(e); }
+      try {
+        // 서버 상태(058)는 못 받아도 저장 공간 칸은 그대로 그린다
+        const r = await Promise.all([api.dbSize(), api.serverStatus().then(x => x, e => (e && (e.code === 'login' || e.code === 'forbidden') ? Promise.reject(e) : { error: e.code === 'sql' ? 'sql' : (e.message || '불러오지 못했어요.') }))]);
+        d = { db: r[0], status: r[1] };
+      } catch (e) { return my === S.seq && fail(e); }
       if (my !== S.seq) return;
       body = Views.storage.render(d);
     } else if (cur === 'news') {
@@ -194,6 +217,17 @@
       }
       if (my !== S.seq) return;
       body = Views.news.render(d);
+    } else if (cur === 'log') {
+      let d;
+      try {
+        const r = await Promise.all([api.logPage({ limit: 50 }), api.churchList().catch(e => (e && (e.code === 'login' || e.code === 'forbidden' || e.code === 'mfa') ? Promise.reject(e) : null))]);
+        d = { page: r[0], churches: r[1] };
+      } catch (e) {
+        if (e.code === 'login' || e.code === 'forbidden' || e.code === 'mfa') return my === S.seq && fail(e);
+        d = { error: e.code === 'sql' ? '서버 SQL 056이 아직 없어요. pray-for docs/setup.md의 안내대로 056_admin_security.sql을 넣으면 운영 기록을 볼 수 있어요.' : (e.message || '불러오지 못했어요.') };
+      }
+      if (my !== S.seq) return;
+      body = Views.log.render(d);
     } else if (cur === 'usage') {
       body = Views.stats.render();
     } else body = soon(MENU.find(x => x[0] === cur)[1]);
@@ -217,13 +251,28 @@
     } catch (e) { /* 조용히 넘어간다 */ }
   }
 
+  // 2단계 로그인(056): 처음이면 인증 앱에 등록하고 번호를 넣고, 이미 켰으면 번호만 넣는다. 맞으면 load()를 다시 한다
+  async function showMfa(state) {
+    S.admin = false; setTitle();
+    const verify = id => async code => { await api.mfaVerify(id, code); load(); };
+    if (state.need === 'verify') return paint(Auth.mfaCodeView(verify(state.factorId), logout));
+    paint(loading());
+    let info;
+    try { info = await api.mfaEnroll(); } catch (e) { return paint(errorView(e.message, load)); }
+    paint(Auth.mfaEnrollView(info, verify(info.factorId), logout));
+  }
+
   async function load() {
     paint(loading());
+    let state;
     try {
       const me = await api.me();
       S.sess = await api.session();
       if (!me || me.admin !== true) return showNotAdmin();
-    } catch (e) { return fail(e); }
+      state = await api.mfaState();
+    } catch (e) { return e.code === 'mfa' ? paint(errorView(e.message, load)) : fail(e); }
+    if (state.need !== 'none') return showMfa(state);
+    S.mfaOkAt = Date.now();   // 2단계 확인을 통과한 때(fail()의 무한 반복 막기에 쓴다)
     S.admin = true;
     showShell();
   }
