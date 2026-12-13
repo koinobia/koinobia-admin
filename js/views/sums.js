@@ -64,9 +64,9 @@
       onclick: () => { if (S.months === v) return; S.months = v; rerun(); } }, l)));
     const range = d.months === 1 ? ym(d.to) : ym(d.from) + '부터 ' + ym(d.to) + '까지';
     if (!num(t.all)) return [pick, el('p', { class: 'aa-sum' }, range), note('이 기간에 이유와 함께 센 탈퇴가 없어요.')];
-    return [pick, el('p', { class: 'aa-sum' }, range + ', 탈퇴한 계정 ' + fmt(t.all) + '개'),
+    return [pick, el('p', { class: 'aa-sum' }, range + ', 탈퇴한 분 ' + fmt(t.all) + '명'),
       table(['이유', '코이데', '디다코', '합'], items.map(r => [REASONS[r.reason] || String(r.reason || ''), cell(r.koide), cell(r.didako), cell(r.all)])
-        .concat([['탈퇴한 계정', fmt(t.koide) + '명', fmt(t.didako) + '명', fmt(t.all) + '명']]))];
+        .concat([['탈퇴한 분 모두', fmt(t.koide) + '명', fmt(t.didako) + '명', fmt(t.all) + '명']]))];
   }
 
   function render() {
