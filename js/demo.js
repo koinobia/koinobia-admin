@@ -534,6 +534,11 @@
           if (g) throw bad(g);
           return ok(applyList());
         }
+        if (name === 'church_apply_admin_delete') {
+          const it = applies.find(x => x.id === a.p_id);
+          if (!it) throw bad('신청을 찾지 못했어요. 이미 지워졌을 수 있어요.');
+          applies.splice(applies.indexOf(it), 1); putLog('apply-delete', 'status=' + it.status); return ok(applyList());
+        }
         if (name === 'church_apply_reject') {
           const it = find(a.p_id), r = String(a.p_reason || '');
           if (r.length > 60) throw bad('사유는 60자 이하로 적어 주세요.');
@@ -787,6 +792,18 @@
             x.status = op === 'stop' ? '멈춤' : '열림'; putLog('code-' + op, ch.id);
           }
           return ok(cList());
+        }
+        if (name === 'admin_church_delete_check' || name === 'admin_church_delete') {
+          const ch = churches.find(c => c.id === a.p_id);
+          if (!ch) throw bad('교회를 찾지 못했어요. 이미 지워졌을 수 있어요.');
+          if (name === 'admin_church_delete_check') {
+            return ok({ ok: true, name: ch.name, kind: ch.kind, status: ch.status, will: { members: ch.counts.members, admins: ch.counts.admins,
+              households: ch.counts.households, didakoHouseholds: 0, communities: ch.id === 'c1' ? 1 : 0, applies: applies.filter(x => x.churchId === ch.id).length } });
+          }
+          if (String(a.p_confirm || '').trim() !== ch.name.trim()) throw bad('확인 글이 교회 이름과 맞지 않아요.');
+          for (let i = applies.length - 1; i >= 0; i--) if (applies[i].churchId === ch.id) applies.splice(i, 1);
+          accts.forEach(x => { if (x.church === ch.id) x.church = null; x.roles = x.roles.filter(r => r.church_id !== ch.id); });
+          churches.splice(churches.indexOf(ch), 1); putLog('church-delete', 'kind=' + ch.kind); return ok(cList());
         }
         if (name === 'admin_church_invite') {
           const ch = church(a.p_id);
