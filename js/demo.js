@@ -588,6 +588,36 @@
           c.n = Math.max(0, c.n - 1);
           return ok({ ok: true });
         }
+        if (/^admin_(church_usage|support_sums|leave_reasons)$/.test(name)) {
+          if (q.has('no060')) throw err('PGRST202', 'function not found', 404);
+          const hide = n => (n >= 1 && n <= 4 ? { n: null, small: true } : { n, small: false });
+          const mon = new Date(); mon.setDate(1);
+          const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+          if (name === 'admin_church_usage') {
+            const wk = new Date(); wk.setDate(wk.getDate() - wk.getDay());
+            const items = churches.map((c, i) => {
+              const k = mode === 'empty' ? 0 : [18, 3, 0, 6][i % 4], kw = mode === 'empty' ? 0 : Math.round(k * [0.7, 0.4, 0.9, 0][i % 4]);
+              const dl = mode === 'empty' ? 0 : [12, 3, 0, 7][i % 4], dw = mode === 'empty' ? 0 : [9, 2, 0, 0][i % 4];
+              return { id: c.id, koide: { linked: k, week: hide(kw) }, didako: { linked: dl, week: hide(dw) } };
+            });
+            const sum = (a, f) => items.reduce((s, x) => s + f(x[a]), 0);
+            const raw = (a, i) => { const x = items[i][a].week; return x.small ? 2 : x.n; };
+            return ok({ week_start: iso(wk), items, total: { churches: items.length,
+              koide: { linked: sum('koide', x => x.linked), week: items.reduce((s, _, i) => s + raw('koide', i), 0), churches: items.filter(x => x.koide.linked > 0).length },
+              didako: { linked: sum('didako', x => x.linked), week: items.reduce((s, _, i) => s + raw('didako', i), 0), churches: items.filter(x => x.didako.linked > 0).length } } });
+          }
+          if (name === 'admin_support_sums') {
+            const e = mode === 'empty';
+            return ok({ join: { koide: { total: e ? 0 : 3, month: e ? 0 : 1 }, didako: { total: e ? 0 : 14, month: e ? 0 : 4 } }, cheers: { total: cheerAll.length, month: e ? 0 : 9 },
+              monthly: q.has('no047') ? null : { active: e ? 0 : 6, amount: e ? 0 : 85000, paid: e ? 0 : 23 }, month_start: iso(mon) });
+          }
+          const m = Math.min(13, Math.max(1, Number(a.p_months) || 12)), f = mode === 'empty' ? 0 : m === 1 ? 0.3 : m === 3 ? 0.6 : 1;
+          const base = { rarely: [11, 6], hard: [4, 7], other: [2, 1], privacy: [6, 0], moved: [3, 5], restart: [1, 0], etc: [0, 2], none: [9, 8] };
+          const items = Object.keys(base).map(r => { const k = Math.round(base[r][0] * f), d = Math.round(base[r][1] * f); return { reason: r, koide: hide(k), didako: hide(d), all: hide(k + d) }; });
+          const tk = Object.keys(base).reduce((s, r) => s + Math.round(base[r][0] * f), 0), td = Object.keys(base).reduce((s, r) => s + Math.round(base[r][1] * f), 0);
+          const from = new Date(mon); from.setMonth(from.getMonth() - (m - 1));
+          return ok({ from: iso(from), to: iso(mon), months: m, items, total: { koide: tk, didako: td, all: tk + td } });
+        }
         if (name === 'admin_db_size') return ok(dbSize());
         if (/^admin_news_/.test(name)) {
           if (q.has('no045')) throw err('PGRST202', 'not found', 404);

@@ -33,6 +33,9 @@
   const FILTERS = [['', '전체'], ['noadmin', '관리자 없음'], ['ending', '30일 안에 끝남'], ['ended', '기간 지남'], ['stopped', '멈춤']];
   const dayPlus = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const STATS = [['members', '회원'], ['depts', '부서'], ['households', '가정'], ['linked', '연결'], ['admins', '관리자']];
+  // 이번 주 쓴 사람(서버 060 admin_church_usage). 1~4명은 서버가 가려서 '5명 미만'으로 그린다. 060 전 서버면 이 줄이 없다
+  const USE = [['koide', 'week', '코이데 이번 주'], ['didako', 'linked', '디다코 연결'], ['didako', 'week', '디다코 이번 주']];
+  const USE_HELP = '이번 주는 주일부터 오늘까지예요. 코이데는 교회 화면을 연 사람, 디다코는 교회 앱을 연 사람을 세요. 1~4명은 가려서 5명 미만으로 보여요. 교회끼리 견주는 순위는 없어요. 모든 교회 합계는 [합계] 메뉴에 있어요.';
   const norm = v => String(v || '').toUpperCase().replace(/[^A-Z0-9가-힣]/g, '');
   const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -49,7 +52,7 @@
 
   function render(first) {
     const st = { sw: first.settings.items || [], list: first.churches.items || [], log: first.log && first.log.items || null,
-      open: {}, invite: {}, ask: {}, pick: {}, del: {}, swAsk: null, busy: false, add: false, q: '', f: '', logKind: '', logLimit: LOG_STEPS[0], logBusy: false, logErr: '', logOpen: false };
+      use: {}, open: {}, invite: {}, ask: {}, pick: {}, del: {}, swAsk: null, busy: false, add: false, q: '', f: '', logKind: '', logLimit: LOG_STEPS[0], logBusy: false, logErr: '', logOpen: false };
     // 오늘 화면에서 온 링크(#/church?f=ended)를 읽는다. 허용된 값만 쓰고 주소는 깨끗이 되돌린다
     const hm = /^#\/church\?(.*)$/.exec(location.hash);
     if (hm) {
@@ -57,6 +60,8 @@
       if (FILTERS.some(x => x[0] === f)) st.f = f;
       try { history.replaceState(null, '', location.pathname + location.search + '#/church'); } catch (e) { /* 주소만 못 지운다 */ }
     }
+    ((first.usage && first.usage.items) || []).forEach(u => { if (u && u.id) st.use[u.id] = u; });
+    const hasUse = !!first.usage;
     const sec = el('section', null);
     const redraw = () => {
       sec.replaceChildren(...build());
@@ -259,6 +264,16 @@
           } }, '링크 복사'), closeBtn(c)));
     }
 
+    // 이번 주 쓴 사람 줄. 가린 값(small)은 0이 아니라 '5명 미만'
+    function useRow(u) {
+      const cell = (app, k) => {
+        const v = u && u[app] ? u[app][k] : null;
+        if (k === 'linked') return el('dd', null, num(v));
+        if (v && v.small) return el('dd', { class: 'st-mask' }, '5명 미만');
+        return el('dd', null, num(v && v.n));
+      };
+      return el('dl', { class: 'aa-stats three ch-use' }, ...USE.map(([a, k, l]) => el('div', null, el('dt', null, l), cell(a, k))));
+    }
     const hasPlan = c => PLANS.includes(c.plan);   // 042 전 서버는 이 칸을 주지 않는다(또는 옛 값): 숨긴다
     function card(c) {
       const kind = st.open[c.id];
@@ -274,6 +289,7 @@
           hasPlan(c) && c.plan_until && c.plan_until < todayStr() ? el('span', { class: 'ch-todo' }, '기간 지남') : null),
         el('div', { class: 'aa-codes' }, ...c.codes.map(x => el('span', { class: 'aa-code' + (x.status === '열림' ? '' : ' off') }, x.status === '열림' ? x.code : x.code + ' 멈춤'))),
         el('dl', { class: 'aa-stats five' }, ...STATS.map(([k, l]) => el('div', null, el('dt', null, l), el('dd', null, num((c.counts || {})[k]))))),
+        hasUse ? useRow(st.use[c.id]) : null,
         todos.length ? el('div', { class: 'ch-todos' }, ...todos.map(t => el('span', { class: 'ch-todo warn' }, t))) : null];
       const tab = (k, label, cls) => el('button', { class: 'btn small ghost' + (cls ? ' ' + cls : ''), type: 'button', 'aria-pressed': kind === k ? 'true' : 'false', onclick: () => { if (st.open[c.id] === k) { delete st.open[c.id]; delete st.invite[c.id]; } else st.open[c.id] = k; delete st.del[c.id]; redraw(); } }, label);
       kids.push(el('div', { class: 'aa-acts' }, tab('rename', '이름 고치기'), tab('state', c.status === '멈춤' ? '멈춤 풀기' : '멈춤'), tab('code', '코드'), 'plan' in c ? tab('plan', '이용 단계') : null,
@@ -419,7 +435,7 @@
       const kids = [el('h1', null, '교회'),
         el('p', { class: 'eyebrow' }, '스위치'),
         el('div', { class: 'card sw-list' }, ...SWITCHES.filter(([k]) => k !== 'didako_community_open' || st.sw.some(x => x.key === k)).map(([k, n, d]) => switchRow(k, n, d))),
-        el('div', { class: 'ch-head' }, headNode, st.list.length ? (csvBtn = el('button', { class: 'link', type: 'button', onclick: downloadCsv }, 'CSV 내려받기')) && UI.withInfo(csvBtn, '지금 보이는 교회를 만든 순서로 파일에 담아요(운영용). 이용 단계 메모는 운영자만 보는 글이라 파일을 다른 사람에게 보내지 마세요. 회원 수 같은 합계와 사람 이름·연락처는 들어 있지 않아요.', { label: 'CSV 도움말', left: true }) : null)];
+        el('div', { class: 'ch-head' }, hasUse ? UI.withInfo(headNode, USE_HELP, { label: '이번 주 숫자 도움말' }) : headNode, st.list.length ? (csvBtn = el('button', { class: 'link', type: 'button', onclick: downloadCsv }, 'CSV 내려받기')) && UI.withInfo(csvBtn, '지금 보이는 교회를 만든 순서로 파일에 담아요(운영용). 이용 단계 메모는 운영자만 보는 글이라 파일을 다른 사람에게 보내지 마세요. 회원 수 같은 합계와 사람 이름·연락처는 들어 있지 않아요.', { label: 'CSV 도움말', left: true }) : null)];
       if (st.list.length) kids.push(...filterBar());
       kids.push(listNode);
       kids.push(st.add ? addForm() : el('button', { class: 'aa-add', type: 'button', onclick: () => { st.add = true; redraw(); } }, el('span', null, '+'), '교회 만들기'));
