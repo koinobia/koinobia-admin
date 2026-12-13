@@ -6,7 +6,7 @@
   const root = document.getElementById('app');
   const MENU = [
     ['today', '오늘'], ['apply', '교회 신청'], ['church', '교회'], ['accounts', '계정'], ['usage', '이용 통계'],
-    ['feedback', '의견함'], ['cheers', '응원 글'], ['sums', '합계'], ['books', '교재'], ['community', '공동체'], ['storage', '저장 공간'], ['news', '소식']
+    ['feedback', '의견함'], ['cheers', '응원 글'], ['sums', '합계'], ['books', '교재'], ['community', '공동체'], ['storage', '서버 상태'], ['news', '소식']
   ];
   const S = { today: null, sess: null, admin: false, seq: 0, last: 0 };
   const BASE_TITLE = document.title;
@@ -15,12 +15,22 @@
 
   const loading = () => el('p', { class: 'loading' }, '불러오는 중…');
   function paint(node) { root.replaceChildren(node); setTitle(); }
-  function errorView(msg, retry) {
+  function errorView(msg, retry, net) {
     return el('div', { class: 'gate' }, el('h1', null, '코이노비아 앱 관리'),
       el('div', { class: 'card' },
         el('p', { class: 'msg' }, msg || '불러오지 못했어요.'),
+        net ? sleepHint() : null,
         el('button', { class: 'btn wide', type: 'button', onclick: retry }, '다시 해 보기'),
         el('button', { class: 'btn ghost wide', type: 'button', onclick: logout }, '로그아웃')));
+  }
+
+  // 서버가 답하지 않을 때: 무료 요금제는 7일 동안 아무도 안 쓰면 잠든다. 깨우는 곳(Supabase 콘솔)을 알려 준다
+  function sleepHint() {
+    const ref = (/^https:\/\/([a-z0-9]+)\.supabase\.co/.exec(CFG.SUPABASE_URL || '') || [])[1];
+    if (!ref) return null;
+    return el('p', { class: 'hint' }, '계속 안 되면 서버가 잠들었을 수 있어요. ',
+      el('a', { class: 'link inline', href: 'https://supabase.com/dashboard/project/' + ref, target: '_blank', rel: 'noopener' }, 'Supabase 콘솔'),
+      '에서 깨워 주세요(Restore).');
   }
 
   async function showLogin(msg) {
@@ -40,7 +50,7 @@
   function fail(e) {
     if (e.code === 'login') return showLogin();
     if (e.code === 'forbidden') return showNotAdmin();
-    paint(errorView(e.message, load));
+    paint(errorView(e.message, load, e.code === 'net' || e.code === 'slow'));
   }
 
   function badge(key) {
@@ -176,7 +186,11 @@
       body = Views.community.render(d);
     } else if (cur === 'storage') {
       let d;
-      try { d = await api.dbSize(); } catch (e) { return my === S.seq && fail(e); }
+      try {
+        // 서버 상태(058)는 못 받아도 저장 공간 칸은 그대로 그린다
+        const r = await Promise.all([api.dbSize(), api.serverStatus().then(x => x, e => (e && (e.code === 'login' || e.code === 'forbidden') ? Promise.reject(e) : { error: e.code === 'sql' ? 'sql' : (e.message || '불러오지 못했어요.') }))]);
+        d = { db: r[0], status: r[1] };
+      } catch (e) { return my === S.seq && fail(e); }
       if (my !== S.seq) return;
       body = Views.storage.render(d);
     } else if (cur === 'news') {
