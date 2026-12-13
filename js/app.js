@@ -6,7 +6,7 @@
   const root = document.getElementById('app');
   const MENU = [
     ['today', '오늘'], ['apply', '교회 신청'], ['church', '교회'], ['accounts', '계정'], ['usage', '이용 통계'],
-    ['feedback', '의견함'], ['cheers', '응원 글'], ['sums', '합계'], ['books', '교재'], ['community', '공동체'], ['storage', '서버 상태'], ['news', '소식']
+    ['feedback', '의견함'], ['cheers', '응원 글'], ['sums', '합계'], ['books', '교재'], ['community', '공동체'], ['storage', '서버 상태'], ['news', '소식'], ['log', '운영 기록']
   ];
   const S = { today: null, sess: null, admin: false, seq: 0, last: 0 };
   const BASE_TITLE = document.title;
@@ -49,6 +49,11 @@
   function showNotAdmin() { S.admin = false; setTitle(); paint(Auth.notAdminView(S.sess, logout)); }
   function fail(e) {
     if (e.code === 'login') return showLogin();
+    if (e.code === 'mfa') {   // 2단계 확인을 마치지 않았다: 상태를 다시 보고 2단계 화면으로 보낸다
+      // 브라우저는 확인을 마쳤다고 보는데 서버가 계속 mfa라고 하면 끝없이 돈다: 방금(15초 안) 통과했으면 멈추고 안내한다
+      if (S.mfaOkAt && Date.now() - S.mfaOkAt < 15000) return paint(errorView('2단계 확인이 서버와 맞지 않아요. 로그아웃한 뒤 다시 로그인해 주세요.', load));
+      return load();
+    }
     if (e.code === 'forbidden') return showNotAdmin();
     paint(errorView(e.message, load, e.code === 'net' || e.code === 'slow'));
   }
@@ -138,10 +143,11 @@
     } else if (cur === 'accounts') {
       let d;
       try {
-        const r = await Promise.all([api.accountSummary(), api.accountList({ limit: Views.accounts.pageSize(), sort: Views.accounts.sortPref() }), api.churchList()]);
-        d = { summary: r[0], list: r[1], churches: r[2] };
+        const r = await Promise.all([api.accountSummary(), api.accountList({ limit: Views.accounts.pageSize(), sort: Views.accounts.sortPref() }), api.churchList(),
+          api.accountSuspended().catch(e => (e && (e.code === 'login' || e.code === 'forbidden' || e.code === 'mfa') ? Promise.reject(e) : null))]);
+        d = { summary: r[0], list: r[1], churches: r[2], suspended: r[3] };   // suspended가 null이면 서버 SQL 056이 없는 것
       } catch (e) {
-        if (e.code === 'login' || e.code === 'forbidden') return my === S.seq && fail(e);
+        if (e.code === 'login' || e.code === 'forbidden' || e.code === 'mfa') return my === S.seq && fail(e);
         d = { error: e.code === 'sql' ? '서버 SQL 053이 아직 없어요. pray-for docs/setup.md의 안내대로 053_admin_accounts_full.sql까지 넣으면 계정을 볼 수 있어요.' : (e.message || '불러오지 못했어요.') };
       }
       if (my !== S.seq) return;
@@ -202,6 +208,17 @@
       }
       if (my !== S.seq) return;
       body = Views.news.render(d);
+    } else if (cur === 'log') {
+      let d;
+      try {
+        const r = await Promise.all([api.logPage({ limit: 50 }), api.churchList().catch(e => (e && (e.code === 'login' || e.code === 'forbidden' || e.code === 'mfa') ? Promise.reject(e) : null))]);
+        d = { page: r[0], churches: r[1] };
+      } catch (e) {
+        if (e.code === 'login' || e.code === 'forbidden' || e.code === 'mfa') return my === S.seq && fail(e);
+        d = { error: e.code === 'sql' ? '서버 SQL 056이 아직 없어요. pray-for docs/setup.md의 안내대로 056_admin_security.sql을 넣으면 운영 기록을 볼 수 있어요.' : (e.message || '불러오지 못했어요.') };
+      }
+      if (my !== S.seq) return;
+      body = Views.log.render(d);
     } else if (cur === 'usage') {
       body = Views.stats.render();
     } else body = soon(MENU.find(x => x[0] === cur)[1]);
@@ -225,13 +242,28 @@
     } catch (e) { /* 조용히 넘어간다 */ }
   }
 
+  // 2단계 로그인(056): 처음이면 인증 앱에 등록하고 번호를 넣고, 이미 켰으면 번호만 넣는다. 맞으면 load()를 다시 한다
+  async function showMfa(state) {
+    S.admin = false; setTitle();
+    const verify = id => async code => { await api.mfaVerify(id, code); load(); };
+    if (state.need === 'verify') return paint(Auth.mfaCodeView(verify(state.factorId), logout));
+    paint(loading());
+    let info;
+    try { info = await api.mfaEnroll(); } catch (e) { return paint(errorView(e.message, load)); }
+    paint(Auth.mfaEnrollView(info, verify(info.factorId), logout));
+  }
+
   async function load() {
     paint(loading());
+    let state;
     try {
       const me = await api.me();
       S.sess = await api.session();
       if (!me || me.admin !== true) return showNotAdmin();
-    } catch (e) { return fail(e); }
+      state = await api.mfaState();
+    } catch (e) { return e.code === 'mfa' ? paint(errorView(e.message, load)) : fail(e); }
+    if (state.need !== 'none') return showMfa(state);
+    S.mfaOkAt = Date.now();   // 2단계 확인을 통과한 때(fail()의 무한 반복 막기에 쓴다)
     S.admin = true;
     showShell();
   }
