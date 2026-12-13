@@ -742,3 +742,13 @@ a.btn { text-decoration: none; }
 .mfa-code { text-align: center; letter-spacing: .3em; font-size: 1.2em; font-variant-numeric: tabular-nums; }
 .mfa-code::placeholder { letter-spacing: normal; font-size: .8em; }
 .gate .tip-row { justify-content: center; }
+/* 서버 상태(058): 살펴볼 것 목록, 한도 줄, 콘솔 바로 가기, 내려받기 줄 */
+.sv-warn { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; word-break: keep-all; overflow-wrap: anywhere; }
+.sv-warn li.bad { color: var(--warn); font-weight: 600; }
+.sv-lims { margin-top: 12px; }
+.sv-links { margin: 12px 0 0; }
+.sv-dls { display: flex; flex-direction: column; gap: 14px; }
+.sv-dl { display: flex; flex-direction: column; gap: 6px; }
+.sv-dl .actions { min-height: 36px; }
+.sv-dl-state { margin: 0; }
+.sv .ap-info dd, .sv .ap-info dt, .sv .msg, .sv .hint { word-break: keep-all; }
