@@ -335,7 +335,7 @@
       if (kinds.length > 1) kids.push(el('div', { class: 'aa-acts fb-bar', role: 'group', 'aria-label': '운영 기록 종류 거르기' },
         el('button', { class: 'btn small ghost', type: 'button', 'aria-pressed': String(st.logKind === ''), onclick: () => { st.logKind = ''; refreshLogBox(); } }, '전체'),
         ...kinds.map(k => el('button', { class: 'btn small ghost', type: 'button', 'aria-pressed': String(st.logKind === k), onclick: () => { st.logKind = k; refreshLogBox(); } }, (ACTION[k] || k) + ' ' + st.log.filter(x => x.action === k).length))));
-      kids.push(shown.length ? el('ul', { class: 'aa-loglist' }, ...shown.map(x => el('li', null, el('span', { class: 'hint' }, logWhen(x.at)), ' ' + (ACTION[x.action] || x.action) + (x.target ? ' · ' + logTarget(x.target) : ''))))
+      kids.push(shown.length ? el('ul', { class: 'aa-loglist' }, ...shown.map(x => el('li', null, el('span', { class: 'hint' }, logWhen(x.at)), ' ' + (ACTION[x.action] || x.action) + (x.target ? ', ' + logTarget(x.target) : ''))))
         : el('p', { class: 'hint' }, '아직 바꾼 일이 없어요.'));
       if (st.logErr) kids.push(el('p', { class: 'aa-err', role: 'alert' }, st.logErr));
       if (st.log.length >= st.logLimit) {

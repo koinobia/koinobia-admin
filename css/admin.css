@@ -699,6 +699,10 @@ a.btn { text-decoration: none; }
 .ac-tbl td.n { font-variant-numeric: tabular-nums; }
 .ac-tbl th:first-child, .ac-tbl td.ac-em { position: sticky; left: 0; z-index: 1; background: var(--surface); border-right: 1px solid var(--line); max-width: 16em; }
 .ac-tbl th:first-child { background: var(--surface-2); z-index: 2; }
+/* 줄 끝 [자세히]는 표를 옆으로 밀어도 늘 보이게 오른쪽에 붙인다 */
+.ac-tbl th:last-child, .ac-tbl td:last-child { position: sticky; right: 0; z-index: 1; background: var(--surface); border-left: 1px solid var(--line); }
+.ac-tbl th:last-child { background: var(--surface-2); z-index: 2; }
+.ac-tbl tbody tr:hover td:last-child { background: var(--accent-soft); }
 .ac-em-t { display: inline-block; max-width: 13em; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; font-weight: 600; }
 .ac-em .own-tag { margin-left: .4em; }
 @media (min-width: 700px) { .ac-tbl td.ac-em, .ac-tbl th:first-child { max-width: 22em; } .ac-em-t { max-width: 19em; } }
@@ -748,8 +752,12 @@ a.btn { text-decoration: none; }
   .lg-tbl tr { padding: .6em .8em; border-bottom: 1px solid var(--line); }
   .lg-tbl tbody tr:last-child { border-bottom: 0; }
   .lg-tbl td { padding: .1em 0; border: 0; }
-  .lg-tbl td::before { content: attr(data-l); display: inline-block; min-width: 3.6em; margin-right: .6em; color: var(--ink-2); font-size: .85em; font-weight: 500; }
-  .lg-tbl td.lg-do::before { font-weight: 500; }
+  /* 휴대폰: 한 줄에 한 일과 날짜, 아래에 대상, 그 아래 한 사람(이름표 없이 두세 줄) */
+  .lg-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1em .8em; }
+  .lg-tbl td.lg-do { grid-column: 1; grid-row: 1; }
+  .lg-tbl td.lg-at { grid-column: 2; grid-row: 1; font-size: .85em; align-self: baseline; }
+  .lg-tbl td.lg-to, .lg-tbl td.lg-who { grid-column: 1 / -1; }
+  .lg-tbl td.lg-who { color: var(--ink-2); font-size: .85em; }
 }
 /* 계정 잠시 막기 칸 */
 .ac-susp .field { margin-bottom: .2em; }

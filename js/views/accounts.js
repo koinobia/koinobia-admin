@@ -16,7 +16,8 @@
   function savePref(o) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(pref(), o))); } catch (e) { /* 저장 못 해도 화면은 돈다 */ } }
   function pageSize() { const n = Number(pref().size); return SIZES.includes(n) ? n : 50; }
   function sortPref() { const s = pref().sort; return SORTS.some(x => x[0] === s) ? s : 'new'; }
-  function viewPref() { return pref().view === 'card' ? 'card' : 'table'; }
+  // 고른 적이 없으면 휴대폰 폭(700px 미만)은 카드, 넓은 화면은 표
+  function viewPref() { const v = pref().view; return v === 'card' || v === 'table' ? v : (window.innerWidth < 700 ? 'card' : 'table'); }
 
   const REASONS = [['report', '신고가 쌓임'], ['abuse', '나쁜 말이나 괴롭힘'], ['spam', '광고나 도배'], ['other', '기타']];
   const DAYS = [1, 3, 7, 30, 90];

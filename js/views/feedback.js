@@ -62,7 +62,7 @@
           !it.read ? el('span', { class: 'ch-todo' }, '안 읽음') : null,
           el('span', { class: 'hint fb-when' }, when(it.at))),
         el('p', { class: 'fb-text' }, String(it.text || '')),
-        el('p', { class: 'hint' }, [it.named && it.nick ? String(it.nick) : '이름 없음', it.ver ? '앱 ' + it.ver : null, it.width ? '화면 폭 ' + it.width : null].filter(Boolean).join(' · '))];
+        el('p', { class: 'hint' }, [it.named && it.nick ? String(it.nick) : '이름 없음', it.ver ? '앱 ' + it.ver : null, it.width ? '화면 폭 ' + it.width : null].filter(Boolean).join(', '))];
       if (!it.read) kids.push(el('div', { class: 'aa-acts' }, el('button', { class: 'btn small', type: 'button', onclick: () => markRead(it) }, '읽었어요')));
       return el('div', { class: 'card aa-card' + (it.read ? ' stopped' : '') }, ...kids);
     }

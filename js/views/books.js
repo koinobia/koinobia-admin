@@ -696,9 +696,9 @@
         legacy(id) ? el('p', { class: 'hint' }, '과를 고치려면 먼저 위에서 정리해 주세요.') : needGuides(id) ? el('p', { class: 'hint' }, '본문을 불러오는 중이에요…') : st.gerr[id] ? el('p', { class: 'aa-err' }, st.gerr[id]) : null);
       const info = el('dl', { class: 'bk-info' },
         el('div', null, el('dt', null, '출처'), el('dd', null, el('span', { class: 'bk-pills' }, pill('디다코 교재'), x.source ? pill(str(x.source)) : null))),
-        lv ? el('div', null, el('dt', null, '난이도'), el('dd', null, stars(Number(lv)) + ' ' + LEVELS[Number(lv) - 1][1] + (x.levelNote ? ' · ' + str(x.levelNote) : ''))) : null,
+        lv ? el('div', null, el('dt', null, '난이도'), el('dd', null, stars(Number(lv)) + ' ' + LEVELS[Number(lv) - 1][1] + (x.levelNote ? ', ' + str(x.levelNote) : ''))) : null,
         x.range ? el('div', null, el('dt', null, '본문 범위'), el('dd', null, str(x.range))) : null,
-        el('div', null, el('dt', null, '본문'), el('dd', null, s ? (Number(s.lessons) || 0) + '과 · ' + (Number(s.chars) || 0).toLocaleString('ko-KR') + '자' : '서버에 없음')),
+        el('div', null, el('dt', null, '본문'), el('dd', null, s ? (Number(s.lessons) || 0) + '과, ' + (Number(s.chars) || 0).toLocaleString('ko-KR') + '자' : '서버에 없음')),
         el('div', null, el('dt', null, '교재 번호'), el('dd', null, id)));
       const hidden = !!(r && r.hidden), removed = !!(r && r.removed);
       const right = el('div', null,
@@ -762,7 +762,7 @@
             else if (r && legacy(p.id)) await api.baseSave(p.id, strip(r.data));   // 본문만 올린 경우에도 예전 고친 판이 앞서지 않게 책 줄에서 본문을 뺀다
             delete st.guides[p.id];
             Object.keys(st.saved).filter(k => k.startsWith(p.id + ':')).forEach(k => { delete st.saved[k]; delete st.drafts[k]; });
-            st.results.push({ name: p.name, ok: true, text: p.id + ' · ' + p.lessons + '과를 올렸어요.' });
+            st.results.push({ name: p.name, ok: true, text: p.id + ', ' + p.lessons + '과를 올렸어요.' });
           } catch (e) {
             if (e && (e.code === 'login' || e.code === 'forbidden')) throw e;
             st.results.push({ name: p.name, ok: false, text: e && e.message ? e.message : '서버가 받지 못했어요.' });
@@ -778,7 +778,7 @@
         kids.push(el('ul', { class: 'bk-plan' }, ...st.plan.map(p => {
           if (p.error) return el('li', null, el('b', null, p.name), el('span', { class: 'aa-err' }, p.error));
           const r = rowOf(p.id), s = st.status[p.id], over = (r && r.data) || s;
-          return el('li', null, el('b', null, (r && r.data ? titleOf(p.id) + ' · ' : '') + p.id), el('span', { class: 'hint' }, '파일 ' + p.lessons + '과 ' + p.chars.toLocaleString('ko-KR') + '자 — ' +
+          return el('li', null, el('b', null, (r && r.data ? titleOf(p.id) + ', ' : '') + p.id), el('span', { class: 'hint' }, '파일 ' + p.lessons + '과 ' + p.chars.toLocaleString('ko-KR') + '자 — ' +
             (over ? '서버에 있는 판' + (s ? '(' + (Number(s.lessons) || 0) + '과 ' + (Number(s.chars) || 0).toLocaleString('ko-KR') + '자)' : '') + '이 이 파일의 글로 바뀌어요' + (legacy(p.id) ? '. 예전 고친 판도 사라져요' : '') : '서버에 처음 올려요' + (!r && p.startHidden ? '(숨긴 채로)' : ''))));
         })));
         const ok = st.plan.filter(p => !p.error).length;
@@ -798,7 +798,7 @@
       const head = UI.withInfo(el('h1', null, '교재'), ['디다코가 내는 교재예요. 원본은 서버 한 곳이고, 여기서 고치면 앱이 다음에 그 교재를 열 때부터 새 글을 보여요.',
         '숨긴 교재는 공동체가 새로 고르는 곳에서 빠지고, 이미 읽고 있는 공동체는 그대로 읽어요.', '새 교재는 교재 파일(.json)로 올려요.'], { label: '교재 도움말' });
       const all = ids(), kids = [head];
-      kids.push(el('p', { class: 'aa-sum' }, '서버에 있는 교재 ' + all.length + '권 · 공개 ' + all.filter(i => { const r = rowOf(i); return r && !r.hidden && !r.removed; }).length + ' · 숨김 ' + all.filter(i => { const r = rowOf(i); return r && r.hidden; }).length));
+      kids.push(el('p', { class: 'aa-sum' }, '서버에 있는 교재 ' + all.length + '권, 공개 ' + all.filter(i => { const r = rowOf(i); return r && !r.hidden && !r.removed; }).length + ', 숨김 ' + all.filter(i => { const r = rowOf(i); return r && r.hidden; }).length));
       if (st.err) kids.push(el('p', { class: 'aa-err', role: 'alert' }, st.err));
       if (!all.length) kids.push(el('div', { class: 'card' }, el('p', { class: 'msg us-empty' }, '서버에 올라간 교재가 아직 없어요. 아래에서 교재 파일을 올려 주세요.')));
       else {
@@ -818,7 +818,7 @@
           return el('div', { class: 'bk-row' + (hid || gone ? ' dim' : '') },
             el('a', { class: 'bk-row-main', href: hashOf(id) }, cover(id), el('span', { class: 'bk-gt' }, el('b', null, titleOf(id)),
               tags.length ? el('span', { class: 'bk-gd bk-pills' }, ...tags) : null,
-              el('span', { class: 'bk-gd' }, [n ? n + '과' : '', s && s.updatedAt ? when(s.updatedAt) + ' 저장' : ''].filter(Boolean).join(' · ')))),
+              el('span', { class: 'bk-gd' }, [n ? n + '과' : '', s && s.updatedAt ? when(s.updatedAt) + ' 저장' : ''].filter(Boolean).join(', ')))),
             btns.length ? el('span', { class: 'bk-row-btns' }, ...btns) : null);
         })));
       }

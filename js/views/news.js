@@ -173,7 +173,7 @@
         el('button', { class: 'nw-card-main', type: 'button', onclick: () => open(it) },
           el('span', { class: 'nw-card-title' }, it.title), ex ? el('span', { class: 'nw-card-sum' }, ex) : null),
         el('div', { class: 'nw-card-foot' },
-          el('span', { class: 'nw-card-meta' }, (note ? [it.tag || null] : [shortDay(it.date), it.tag || null]).filter(Boolean).join(' · ')),
+          el('span', { class: 'nw-card-meta' }, (note ? [it.tag || null] : [shortDay(it.date), it.tag || null]).filter(Boolean).join(', ')),
           pend ? el('span', { class: 'ch-todo warn' }, pend) : null,
           el('span', { class: 'nw-card-acts' }, it.live ? link(it, '보기') : null,
             el('button', { class: 'link', type: 'button', onclick: () => open(it) }, '수정'))));
@@ -185,7 +185,7 @@
       const notices = on.filter(x => x.kind !== '개발 노트'), notes = on.filter(x => x.kind === '개발 노트');
       if (notices.length) out.push(['공지', notices]);
       const apps = [...new Set(notes.map(x => x.app || ''))];
-      apps.forEach(a => out.push(['개발 노트' + (a ? ' · ' + a : ''), notes.filter(x => (x.app || '') === a)]));
+      apps.forEach(a => out.push(['개발 노트' + (a ? ', ' + a : ''), notes.filter(x => (x.app || '') === a)]));
       return out;
     }
 
@@ -194,7 +194,7 @@
       const kids = [UI.withInfo(el('h1', null, '소식'), ['여기서 쓴 글은 koinobia.com의 소식 탭에 올라가요.', '공지는 날짜가 최근인 순서로, 개발 노트는 날짜 없이 앱 이름과 참고 자료를 달아 공지 아래에 보여요.', 'news.js에만 있고 서버로 옮기지 않은 글은 여기서 고칠 수 없어요(그대로 같이 보여요).'], { label: '소식 도움말' })];
       if (st.error) { kids.push(el('div', { class: 'card' }, el('p', { class: 'msg' }, st.error))); return kids; }
       if (st.v < 2) kids.push(el('div', { class: 'card aa-card' }, el('p', { class: 'msg' }, 'news.js에 있던 기존 글을 여기서 수정하고 싶다면 서버 SQL 046을 넣어 주세요(docs/setup.md). 넣기 전에는 공지만 쓸 수 있어요.')));
-      kids.push(el('p', { class: 'aa-sum' }, '올라간 글 ' + st.items.filter(live).length + '개 · 임시·예약 ' + st.items.filter(x => !live(x)).length + '개'));
+      kids.push(el('p', { class: 'aa-sum' }, '올라간 글 ' + st.items.filter(live).length + '개, 임시·예약 ' + st.items.filter(x => !live(x)).length + '개'));
       if (st.done) kids.push(el('div', { class: 'card aa-card' }, el('p', { class: 'msg', role: 'status' }, st.done.msg),
         st.done.id && st.items.some(x => x.id === st.done.id && x.live) ? el('div', { class: 'actions' }, link({ slug: st.done.slug })) : null));
       const b = mem.get();
