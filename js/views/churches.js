@@ -23,7 +23,7 @@
   const ACTION = {
     'church-create': '교회 만듦', 'church-rename': '이름 고침', 'church-plan': '이용 단계 기록', 'church-state': '멈춤·풀기', 'code-add': '코드 더함',
     'code-stop': '코드 멈춤', 'code-open': '코드 풀기', invite: '초대 링크 만듦', setting: '스위치 바꿈',
-    'news-save': '소식 글 저장', 'news-delete': '소식 글 지움'
+    'news-save': '소식 글 저장', 'news-delete': '소식 글 지움', 'church-delete': '교회 삭제', 'apply-delete': '신청 삭제'
   };
   const LOG_STEPS = [50, 100, 200];
   const PLANS = ['시범', '무료', '유료'];
@@ -33,6 +33,9 @@
   const FILTERS = [['', '전체'], ['noadmin', '관리자 없음'], ['ending', '30일 안에 끝남'], ['ended', '기간 지남'], ['stopped', '멈춤']];
   const dayPlus = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const STATS = [['members', '회원'], ['depts', '부서'], ['households', '가정'], ['linked', '연결'], ['admins', '관리자']];
+  // 이번 주 쓴 사람(서버 060 admin_church_usage). 1~4명은 서버가 가려서 '5명 미만'으로 그린다. 060 전 서버면 이 줄이 없다
+  const USE = [['koide', 'week', '코이데 이번 주'], ['didako', 'linked', '디다코 연결'], ['didako', 'week', '디다코 이번 주']];
+  const USE_HELP = '이번 주는 주일부터 오늘까지예요. 코이데는 교회 화면을 연 사람, 디다코는 교회 앱을 연 사람을 세요. 1~4명은 가려서 5명 미만으로 보여요. 교회끼리 견주는 순위는 없어요. 모든 교회 합계는 [합계] 메뉴에 있어요.';
   const norm = v => String(v || '').toUpperCase().replace(/[^A-Z0-9가-힣]/g, '');
   const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -49,7 +52,7 @@
 
   function render(first) {
     const st = { sw: first.settings.items || [], list: first.churches.items || [], log: first.log && first.log.items || null,
-      open: {}, invite: {}, ask: {}, pick: {}, swAsk: null, busy: false, add: false, q: '', f: '', logKind: '', logLimit: LOG_STEPS[0], logBusy: false, logErr: '', logOpen: false };
+      use: {}, open: {}, invite: {}, ask: {}, pick: {}, del: {}, swAsk: null, busy: false, add: false, q: '', f: '', logKind: '', logLimit: LOG_STEPS[0], logBusy: false, logErr: '', logOpen: false };
     // 오늘 화면에서 온 링크(#/church?f=ended)를 읽는다. 허용된 값만 쓰고 주소는 깨끗이 되돌린다
     const hm = /^#\/church\?(.*)$/.exec(location.hash);
     if (hm) {
@@ -57,6 +60,8 @@
       if (FILTERS.some(x => x[0] === f)) st.f = f;
       try { history.replaceState(null, '', location.pathname + location.search + '#/church'); } catch (e) { /* 주소만 못 지운다 */ }
     }
+    ((first.usage && first.usage.items) || []).forEach(u => { if (u && u.id) st.use[u.id] = u; });
+    const hasUse = !!first.usage;
     const sec = el('section', null);
     const redraw = () => {
       sec.replaceChildren(...build());
@@ -132,7 +137,7 @@
           act(err, () => api.churchRename(c.id, n), r => { setList(r); delete st.open[c.id]; }, '이름을 고쳤어요.');
         } }, '이름 바꾸기'), closeBtn(c)));
     }
-    function closeBtn(c) { return el('button', { class: 'link quiet', type: 'button', onclick: () => { delete st.open[c.id]; delete st.invite[c.id]; delete st.ask[c.id]; redraw(); } }, '닫기'); }
+    function closeBtn(c) { return el('button', { class: 'link quiet', type: 'button', onclick: () => { delete st.open[c.id]; delete st.invite[c.id]; delete st.ask[c.id]; delete st.del[c.id]; redraw(); } }, '닫기'); }
     function statePanel(c) {
       const err = errP(), to = c.status === '멈춤' ? '열림' : '멈춤';
       return el('div', { class: 'aa-form' },
@@ -197,6 +202,45 @@
         el('label', { class: 'f' }, '이용 기간 끝나는 날(없어도 돼요)'), until, el('div', { class: 'actions' }, clear),
         el('label', { class: 'f' }, '메모(운영자만 봐요)'), note, err, actions);
     }
+    // 교회 삭제(055): 서버에서 지워질 것의 개수를 받아 보여 주고, 교회 이름을 그대로 다시 써야 [삭제]가 눌린다
+    function deletePanel(c) {
+      const d = st.del[c.id];
+      if (!d) {
+        st.del[c.id] = { busy: true };
+        api.churchDeleteCheck(c.id).then(r => { if (st.del[c.id]) { st.del[c.id] = { r }; redraw(); } },
+          e => { if (st.del[c.id]) { st.del[c.id] = { err: e.message || '확인하지 못했어요.' }; redraw(); } });
+      }
+      if (!d || d.busy) return el('div', { class: 'ac-danger' }, el('p', { class: 'hint' }, '지워질 것을 확인하는 중이에요.'));
+      if (d.err) return el('div', { class: 'ac-danger' }, el('p', { class: 'aa-err', role: 'alert' }, d.err),
+        el('div', { class: 'actions' }, el('button', { class: 'btn small ghost', type: 'button', onclick: () => { delete st.del[c.id]; redraw(); } }, '다시 확인'), closeBtn(c)));
+      const w = d.r.will || {}, name = String(d.r.name || c.name || '');
+      const lines = [];
+      if (num(w.members)) lines.push('교인 ' + num(w.members) + '명의 교회 소속이 풀려요. 계정과 개인 노트는 남아요.');
+      if (num(w.admins)) lines.push('교회 관리자 ' + num(w.admins) + '명의 관리자 자리가 없어져요.');
+      lines.push('부서, 가정, 기도제목, 소식, 교재, 설문, 바꾼 기록이 모두 지워져요.');
+      if (num(w.communities)) lines.push('이 교회에 이어진 디다코 공동체 ' + num(w.communities) + '곳은 남고 교회 연결만 끊겨요.');
+      if (num(w.applies)) lines.push('이 교회의 신청 기록도 지워져요.');
+      lines.push('되돌릴 수 없어요.');
+      const err = errP();
+      const inp = el('input', { class: 'field', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: name, 'aria-label': '확인 글' });
+      const same = () => inp.value.trim() === name.trim();
+      const go = el('button', { class: 'btn small warn', type: 'button', disabled: true, onclick: run }, '삭제');
+      inp.addEventListener('input', () => { go.disabled = !same(); });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter' && same()) run(); });
+      function run() {
+        if (!same()) return;
+        act(err, () => api.churchDelete(c.id, inp.value.trim()), r => { setList(r); delete st.open[c.id]; delete st.del[c.id]; }, '교회를 삭제했어요.')
+          .then(() => { if (st.open[c.id] === 'delete') go.disabled = !same(); });
+      }
+      setTimeout(() => inp.focus(), 0);
+      return el('div', { class: 'ac-danger' },
+        UI.withInfo(el('p', { class: 'label' }, '교회 삭제'), '시험으로 만든 교회나 더 쓰지 않는 교회를 지울 때 써요. 잠깐 쉬게 하려면 지우지 말고 멈춤을 써 주세요.', { label: '교회 삭제 도움말' }),
+        el('ul', { class: 'ac-will' }, ...lines.map(t => el('li', null, t))),
+        el('label', { class: 'f' }, '지우려면 교회 이름을 그대로 써 주세요'),
+        el('p', { class: 'ac-mono' }, name),
+        inp, err,
+        el('div', { class: 'actions' }, go, el('button', { class: 'btn small ghost', type: 'button', onclick: () => { delete st.open[c.id]; delete st.del[c.id]; redraw(); } }, '취소')));
+    }
     function invitePanel(c) {
       const v = st.invite[c.id];
       if (!v) {
@@ -220,6 +264,16 @@
           } }, '링크 복사'), closeBtn(c)));
     }
 
+    // 이번 주 쓴 사람 줄. 가린 값(small)은 0이 아니라 '5명 미만'
+    function useRow(u) {
+      const cell = (app, k) => {
+        const v = u && u[app] ? u[app][k] : null;
+        if (k === 'linked') return el('dd', null, num(v));
+        if (v && v.small) return el('dd', { class: 'st-mask' }, '5명 미만');
+        return el('dd', null, num(v && v.n));
+      };
+      return el('dl', { class: 'aa-stats three ch-use' }, ...USE.map(([a, k, l]) => el('div', null, el('dt', null, l), cell(a, k))));
+    }
     const hasPlan = c => PLANS.includes(c.plan);   // 042 전 서버는 이 칸을 주지 않는다(또는 옛 값): 숨긴다
     function card(c) {
       const kind = st.open[c.id];
@@ -235,15 +289,17 @@
           hasPlan(c) && c.plan_until && c.plan_until < todayStr() ? el('span', { class: 'ch-todo' }, '기간 지남') : null),
         el('div', { class: 'aa-codes' }, ...c.codes.map(x => el('span', { class: 'aa-code' + (x.status === '열림' ? '' : ' off') }, x.status === '열림' ? x.code : x.code + ' 멈춤'))),
         el('dl', { class: 'aa-stats five' }, ...STATS.map(([k, l]) => el('div', null, el('dt', null, l), el('dd', null, num((c.counts || {})[k]))))),
+        hasUse ? useRow(st.use[c.id]) : null,
         todos.length ? el('div', { class: 'ch-todos' }, ...todos.map(t => el('span', { class: 'ch-todo warn' }, t))) : null];
-      const tab = (k, label) => el('button', { class: 'btn small ghost', type: 'button', 'aria-pressed': kind === k ? 'true' : 'false', onclick: () => { if (st.open[c.id] === k) { delete st.open[c.id]; delete st.invite[c.id]; } else st.open[c.id] = k; redraw(); } }, label);
+      const tab = (k, label, cls) => el('button', { class: 'btn small ghost' + (cls ? ' ' + cls : ''), type: 'button', 'aria-pressed': kind === k ? 'true' : 'false', onclick: () => { if (st.open[c.id] === k) { delete st.open[c.id]; delete st.invite[c.id]; } else st.open[c.id] = k; delete st.del[c.id]; redraw(); } }, label);
       kids.push(el('div', { class: 'aa-acts' }, tab('rename', '이름 고치기'), tab('state', c.status === '멈춤' ? '멈춤 풀기' : '멈춤'), tab('code', '코드'), 'plan' in c ? tab('plan', '이용 단계') : null,
-        tab('invite', c.has_admin ? '관리자 초대 링크' : '첫 관리자 초대 링크')));
+        tab('invite', c.has_admin ? '관리자 초대 링크' : '첫 관리자 초대 링크'), tab('delete', '삭제', 'warn')));
       if (kind === 'rename') kids.push(renamePanel(c));
       else if (kind === 'state') kids.push(statePanel(c));
       else if (kind === 'code') kids.push(codePanel(c));
       else if (kind === 'plan' && 'plan' in c) kids.push(planPanel(c));
       else if (kind === 'invite') kids.push(invitePanel(c));
+      else if (kind === 'delete') kids.push(deletePanel(c));
       return el('div', { class: 'card aa-card' + (c.status === '멈춤' ? ' stopped' : ''), 'data-id': c.id }, ...kids);
     }
 
@@ -292,6 +348,7 @@
       const x = String(t || '');
       if (!x) return '';
       const eq = x.indexOf('='), left = eq < 0 ? x : x.slice(0, eq), right = eq < 0 ? '' : x.slice(eq + 1);
+      if (left === 'kind' || left === 'status') return right;   // 교회 삭제·신청 삭제는 이름 없이 종류(테스트·교회)나 신청 상태만 남는다
       const ch = st.list.find(c => c.id === left), sw = SWITCHES.find(y => y[0] === left);
       const name = ch ? ch.name : sw ? sw[1] : left;
       return right ? name + ' → ' + (SW[right] || right) : name;
@@ -378,7 +435,7 @@
       const kids = [el('h1', null, '교회'),
         el('p', { class: 'eyebrow' }, '스위치'),
         el('div', { class: 'card sw-list' }, ...SWITCHES.filter(([k]) => k !== 'didako_community_open' || st.sw.some(x => x.key === k)).map(([k, n, d]) => switchRow(k, n, d))),
-        el('div', { class: 'ch-head' }, headNode, st.list.length ? (csvBtn = el('button', { class: 'link', type: 'button', onclick: downloadCsv }, 'CSV 내려받기')) && UI.withInfo(csvBtn, '지금 보이는 교회를 만든 순서로 파일에 담아요(운영용). 이용 단계 메모는 운영자만 보는 글이라 파일을 다른 사람에게 보내지 마세요. 회원 수 같은 합계와 사람 이름·연락처는 들어 있지 않아요.', { label: 'CSV 도움말', left: true }) : null)];
+        el('div', { class: 'ch-head' }, hasUse ? UI.withInfo(headNode, USE_HELP, { label: '이번 주 숫자 도움말' }) : headNode, st.list.length ? (csvBtn = el('button', { class: 'link', type: 'button', onclick: downloadCsv }, 'CSV 내려받기')) && UI.withInfo(csvBtn, '지금 보이는 교회를 만든 순서로 파일에 담아요(운영용). 이용 단계 메모는 운영자만 보는 글이라 파일을 다른 사람에게 보내지 마세요. 회원 수 같은 합계와 사람 이름·연락처는 들어 있지 않아요.', { label: 'CSV 도움말', left: true }) : null)];
       if (st.list.length) kids.push(...filterBar());
       kids.push(listNode);
       kids.push(st.add ? addForm() : el('button', { class: 'aa-add', type: 'button', onclick: () => { st.add = true; redraw(); } }, el('span', null, '+'), '교회 만들기'));

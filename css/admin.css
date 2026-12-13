@@ -714,6 +714,44 @@ a.btn { text-decoration: none; }
 .ac-bar .ac-view .sw-opt { flex: none; }
 .ac-tbl td.w { white-space: normal; min-width: 6em; }
 
+/* 운영 기록(056): PC는 표, 휴대폰은 한 줄이 카드처럼 쌓인다 */
+.lg-tblw { padding: 0; margin: 0 0 12px; overflow-x: auto; }
+.lg-tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .9em; }
+.lg-tbl th, .lg-tbl td { text-align: left; padding: .6em .7em; border-bottom: 1px solid var(--line); vertical-align: top; word-break: keep-all; overflow-wrap: anywhere; }
+.lg-tbl th { color: var(--ink-2); font-weight: 600; font-size: .9em; background: var(--surface-2); }
+.lg-tbl tbody tr:last-child td { border-bottom: 0; }
+.lg-at { white-space: nowrap; color: var(--ink-2); }
+.lg-do { font-weight: 600; }
+.lg-list.busy { opacity: .6; }
+.lg .fb-bar { margin-bottom: 10px; }
+@media (max-width: 699px) {
+  .lg-tbl, .lg-tbl tbody, .lg-tbl tr, .lg-tbl td { display: block; }
+  .lg-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .lg-tbl tr { padding: .6em .8em; border-bottom: 1px solid var(--line); }
+  .lg-tbl tbody tr:last-child { border-bottom: 0; }
+  .lg-tbl td { padding: .1em 0; border: 0; }
+  .lg-tbl td::before { content: attr(data-l); display: inline-block; min-width: 3.6em; margin-right: .6em; color: var(--ink-2); font-size: .85em; font-weight: 500; }
+  .lg-tbl td.lg-do::before { font-weight: 500; }
+}
+/* 계정 잠시 막기 칸 */
+.ac-susp .field { margin-bottom: .2em; }
+/* 운영자 2단계 로그인 화면 */
+.mfa-qr { display: block; width: 200px; height: 200px; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px; box-sizing: content-box; }
+.mfa-secret { align-self: center; max-width: 100%; text-align: center; overflow-wrap: anywhere; user-select: all; }
+.gate > .card > .btn.small { align-self: center; }
+.mfa-code { text-align: center; letter-spacing: .3em; font-size: 1.2em; font-variant-numeric: tabular-nums; }
+.mfa-code::placeholder { letter-spacing: normal; font-size: .8em; }
+.gate .tip-row { justify-content: center; }
+/* 서버 상태(058): 살펴볼 것 목록, 한도 줄, 콘솔 바로 가기, 내려받기 줄 */
+.sv-warn { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; word-break: keep-all; overflow-wrap: anywhere; }
+.sv-warn li.bad { color: var(--warn); font-weight: 600; }
+.sv-lims { margin-top: 12px; }
+.sv-links { margin: 12px 0 0; }
+.sv-dls { display: flex; flex-direction: column; gap: 14px; }
+.sv-dl { display: flex; flex-direction: column; gap: 6px; }
+.sv-dl .actions { min-height: 36px; }
+.sv-dl-state { margin: 0; }
+.sv .ap-info dd, .sv .ap-info dt, .sv .msg, .sv .hint { word-break: keep-all; }
 /* 공지·문의함(2026-12-13, 서버 pray-for 057) */
 .nq-ed { max-width: 640px; }
 textarea.field.nq-body { min-height: 6.5em; resize: vertical; line-height: 1.6; }
