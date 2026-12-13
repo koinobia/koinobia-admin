@@ -54,7 +54,7 @@
   }
 
   function render(first, ctx) {
-    const st = { data: first, open: {}, made: {}, madeMsg: {}, done: [], busy: false };   // open: 신청 번호 → 'make'|'give'|'reject'. done: 방금 관리자까지 정해진 교회(신청 줄은 서버에서 지워져서 여기에만 남긴다)
+    const st = { data: first, open: {}, made: {}, madeMsg: {}, done: [], busy: false };   // open: 신청 번호 → 'make'|'give'|'reject'|'delete'. done: 방금 관리자까지 정해진 교회(신청 줄은 서버에서 지워져서 여기에만 남긴다)
     const sec = el('section', null);
 
     function setData(d) { st.data = { open: d.open, items: d.items || [] }; if (ctx && ctx.changed) ctx.changed(st.data); }
@@ -194,6 +194,37 @@
       return form;
     }
 
+    // 신청 지우기(055): 목록에서 없애고 신청서(연락처 등)를 바로 지운다. 만든 교회는 그대로 둔다
+    const DEL_TIP = { '대기': '목록에서 없어지고 연락처도 바로 지워져요. 신청한 분의 앱에서도 신청이 사라져서 다시 신청할 수 있어요. 알리고 싶으면 거절을 써 주세요.',
+      '만듦': '목록에서 없어지고 연락처도 바로 지워져요. 만든 교회는 그대로 남아요. 신청한 분은 앱에서 첫 관리자로 시작하기를 더는 못 눌러요.',
+      '거절': '목록에서 없어지고 연락처도 바로 지워져요. 신청한 분의 앱에서 거절 안내가 사라져요.' };
+    const delBtn = it => UI.withInfo(el('button', { class: 'btn small ghost warn', type: 'button', onclick: () => { st.open[it.id] = 'delete'; redraw(); } }, '삭제'),
+      DEL_TIP[it.status] || DEL_TIP['거절'], { label: '삭제 도움말', left: true });
+    function deleteForm(it) {
+      const err = el('p', { class: 'aa-err', role: 'alert', hidden: true });
+      const actions = el('div', { class: 'actions' });
+      const showErr = m => { err.textContent = m; err.hidden = !m; };
+      async function run() {
+        if (st.busy) return;
+        st.busy = true;
+        actions.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        try {
+          setData(await api.applyDelete(it.id));
+          delete st.open[it.id]; delete st.made[it.id]; delete st.madeMsg[it.id];
+          toast('신청을 지웠어요.');
+          st.busy = false; redraw();
+        } catch (e) { st.busy = false; ask(); showErr(e.message || '지우지 못했어요.'); }
+      }
+      function ask() {
+        actions.replaceChildren(
+          el('p', { class: 'msg' }, '이 신청을 지울까요? 되돌릴 수 없어요.'),
+          el('button', { class: 'btn small warn', type: 'button', onclick: run }, '삭제'),
+          el('button', { class: 'btn small ghost', type: 'button', onclick: () => { delete st.open[it.id]; redraw(); } }, '취소'));
+      }
+      ask();
+      return el('div', { class: 'aa-form' }, err, actions);
+    }
+
     function card(it) {
       const kind = st.open[it.id];
       const dl = el('dl', { class: 'ap-info' },
@@ -212,18 +243,23 @@
             '신청한 분이 다른 교회에 들어가 있으면 자동으로 정하지 못해요. 그 분이 앱에서 교회를 나온 뒤 아래 단추를 누르거나, 앱에서 첫 관리자로 시작하기를 누르게 해도 돼요.', { label: '다음에 할 일 도움말' }),
           why && kind !== 'give' ? el('p', { class: 'hint' }, why) : null,
           kind === 'give' ? giveForm(it) : null,
-          el('div', { class: 'actions' },
+          kind === 'delete' ? deleteForm(it) : null,
+          kind === 'delete' ? null : el('div', { class: 'actions' },
             kind === 'give' ? null : el('button', { class: 'btn small', type: 'button', onclick: () => { st.open[it.id] = 'give'; redraw(); } }, '신청한 분을 관리자로 정하기'),
             UI.withInfo(el('button', { class: 'btn small ghost', type: 'button', onclick: async () => {
               try { await navigator.clipboard.writeText(welcomeText(text(it.name), c, false, it.app)); toast('안내 문구를 복사했어요.'); } catch (e) { toast('복사하지 못했어요.'); }
-            } }, '안내 문구 복사'), '신청한 분께 연락할 때 붙여 넣어 쓰세요. 연락처와 목사님 이름은 들어가지 않아요.', { label: '안내 문구 복사 도움말' }))));
+            } }, '안내 문구 복사'), '신청한 분께 연락할 때 붙여 넣어 쓰세요. 연락처와 목사님 이름은 들어가지 않아요.', { label: '안내 문구 복사 도움말' }),
+            kind === 'give' ? null : delBtn(it))));
       }
+      if (it.status === '거절') kids.push(kind === 'delete' ? deleteForm(it) : el('div', { class: 'aa-acts' }, delBtn(it)));
       if (it.status === '대기') {
         if (kind === 'make') kids.push(makeForm(it));
         else if (kind === 'reject') kids.push(rejectForm(it));
+        else if (kind === 'delete') kids.push(deleteForm(it));
         else kids.push(el('div', { class: 'aa-acts' },
           el('button', { class: 'btn small', type: 'button', onclick: () => { st.open[it.id] = 'make'; redraw(); } }, '만들기'),
-          el('button', { class: 'btn small ghost', type: 'button', onclick: () => { st.open[it.id] = 'reject'; redraw(); } }, '거절')));
+          el('button', { class: 'btn small ghost', type: 'button', onclick: () => { st.open[it.id] = 'reject'; redraw(); } }, '거절'),
+          delBtn(it)));
       }
       return el('div', { class: 'card aa-card' + (it.status === '거절' ? ' stopped' : '') }, ...kids);
     }
