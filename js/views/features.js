@@ -1,6 +1,7 @@
-/* 기능 켜고 끄기: 문제가 생긴 기능을 앱 업데이트 없이 잠깐 멈춘다(pray-for supabase/059, admin_feature_list·admin_feature_set).
+/* 스위치와 기능: 맨 위 스위치 카드(교회 문·교회 신청·공동체·이용 통계 기록, js/views/switches.js)와
+   기능 켜고 끄기: 문제가 생긴 기능을 앱 업데이트 없이 잠깐 멈춘다(pray-for supabase/059, admin_feature_list·admin_feature_set).
    앱(코이데·디다코)은 열 때와 다시 볼 때 꺼 둔 기능을 받아(공용 family-flags.js) 그 기능을 숨기거나 "잠시 쉬고 있어요"를 보인다.
-   공동체·교회 문·교회 신청·이용 통계는 [교회] 메뉴의 스위치가 맡는다. 칸을 누르면 값을 고르기만 하고, 서버에 가는 단추는 확정 상자의 [전환] 하나뿐이다(교회 스위치와 같은 틀).
+   칸을 누르면 값을 고르기만 하고, 서버에 가는 단추는 확정 상자의 [전환] 하나뿐이다(교회 스위치와 같은 틀).
    서버 글은 모두 textContent로만 넣는다(UI.el). */
 (function () {
   const { el } = UI;
@@ -17,10 +18,14 @@
 
   function render(first) {
     const sec = el('section', null);
-    const title = UI.withInfo(el('h1', null, '기능'), ['문제가 생긴 기능을 앱 업데이트 없이 잠깐 멈춰요. 앱은 열 때와 다시 볼 때 이 목록을 받아서, 1분쯤 안에 적용돼요.',
-      '공동체, 교회 문, 교회 신청, 이용 통계는 [교회] 메뉴의 스위치에서 정해요.', '아이폰 앱은 이 기능이 들어간 판부터 들어요.']);
+    const title = el('h1', null, '스위치와 기능');
+    // 스위치 카드는 한 번만 만들어 두고 기능 칸을 다시 그려도 그대로 둔다(고르던 값이 지워지지 않게)
+    const swHead = UI.withInfo(el('p', { class: 'eyebrow' }, '스위치'), '교회 문, 교회 신청, 두 앱 공동체, 이용 통계 기록을 누가 쓸 수 있는지 정해요. 값을 누르면 확정 상자가 열리고, 거기서 확정해야 바뀌어요.', { label: '스위치 도움말' });
+    const swCard = Views.switches.card(first && first.settings);
+    const ftHead = UI.withInfo(el('p', { class: 'eyebrow' }, '기능 켜고 끄기'), ['문제가 생긴 기능을 앱 업데이트 없이 잠깐 멈춰요. 앱은 열 때와 다시 볼 때 이 목록을 받아서, 1분쯤 안에 적용돼요.',
+      '아이폰 앱은 이 기능이 들어간 판부터 들어요.'], { label: '기능 켜고 끄기 도움말' });
     if (first && first.error) {
-      sec.replaceChildren(title, el('div', { class: 'card' }, el('p', { class: 'msg us-empty', role: 'alert' }, first.error)));
+      sec.replaceChildren(title, swHead, swCard, ftHead, el('div', { class: 'card' }, el('p', { class: 'msg us-empty', role: 'alert' }, first.error)));
       return sec;
     }
     const st = { items: first.items || [], pick: null, busy: false };
@@ -68,9 +73,9 @@
 
     function build() {
       const offN = st.items.filter(x => x.off).length;
-      const kids = [title, el('p', { class: 'aa-sum' }, offN ? '꺼 둔 기능 ' + offN + '개' : '모든 기능이 켜져 있어요')];
+      const kids = [title, swHead, swCard, ftHead, el('p', { class: 'aa-sum' }, offN ? '꺼 둔 기능 ' + offN + '개' : '모든 기능이 켜져 있어요')];
       APPS.forEach(([app, appName]) => {
-        kids.push(el('p', { class: 'eyebrow' }, appName));
+        kids.push(el('p', { class: 'eyebrow ft-app' }, appName));
         kids.push(el('div', { class: 'card sw-list' }, ...FEATURES.map(f => row(app, appName, f))));
       });
       return kids;

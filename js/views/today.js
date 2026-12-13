@@ -47,8 +47,8 @@
       ['신청 카드에서 "같은 이름의 신청", "같은 이름의 교회" 표시를 먼저 봐요.', '맞으면 "만들기"에서 코드(영문·숫자·한글 3~30자)와 첫 부서 이름을 적고 확인해요.', '만들면 신청한 분이 바로 그 교회의 관리자가 돼요. "안내 문구 복사"로 그분께 연락해요. 그분이 다른 교회에 들어가 있어서 안 됐으면 "신청한 분을 관리자로 정하기"를 나중에 눌러요.', '거절하면 적은 사유가 신청한 분에게 그대로 보여요.']],
     ['교회를 열기 전에', 'church', '교회',
       ['먼저 "테스트" 교회를 만들어 이름 바꾸기, 멈춤, 코드, 초대 링크를 한 번씩 눌러 봐요. 끝나면 테스트 교회는 멈춤으로 둬요.', '스위치는 "관리자만"으로 먼저 걸어 보고 문제가 없으면 "켜짐"으로 바꿔요.', '"켜짐"으로 바꿀 때는 개인정보 처리방침과 준비를 마쳤다는 확인이 필요해요.']],
-    ['스위치를 바꿀 때', 'church', '교회',
-      ['원하는 값을 누르면 확정 상자가 열려요. 바꾸면 어떻게 되는지 읽고 "바꾸기 확정"을 눌러야 서버에 가요.', '바꾼 일은 교회 화면 맨 아래 "최근 바꾼 일"에 남아요.']],
+    ['스위치를 바꿀 때', 'features', '스위치와 기능',
+      ['원하는 값을 누르면 확정 상자가 열려요. 바꾸면 어떻게 되는지 읽고 "바꾸기 확정"을 눌러야 서버에 가요.', '바꾼 일은 운영 기록 메뉴에 남아요.']],
     ['이용 단계와 기간을 정리할 때', 'church', '교회',
       ['교회 카드의 "이용 단계"에서 단계(시범·무료·유료), 끝나는 날, 메모를 기록해요. 입금을 확인한 뒤 손으로 바꿔요. 기능을 막지는 않아요.', '오늘 화면에 "30일 안에 끝나는 교회"와 "기간이 지난 교회"가 보여요. 누르면 그 교회만 걸러져 열려요.', '목록을 시트로 옮기려면 교회 화면 아래 "CSV 내려받기(운영용)"를 써요.']],
     ['의견과 신고', 'feedback', '의견함',
@@ -105,8 +105,8 @@
     if (ending) look.push(line('이용 기간이 30일 안에 끝나는 교회', ending + '곳', 'church?f=ending'));
     if (num(ch.stopped)) look.push(line('멈춘 교회', num(ch.stopped) + '곳', 'church?f=stopped'));
     const state = [line('저장 공간', pct + '%', 'storage', pct > 70), line('교회', num(ch.total) + '곳 (테스트 ' + num(ch.test) + '곳 포함)', 'church'),
-      ...SWITCHES.map(([k, name]) => line(name, SW[sw[k]] || '알 수 없음', 'church'))];
-    if (sw.usage_track) state.push(line('이용 통계 기록', SW[sw.usage_track] || '알 수 없음', 'church', sw.usage_track === 'off'));
+      ...SWITCHES.map(([k, name]) => line(name, SW[sw[k]] || '알 수 없음', 'features'))];
+    if (sw.usage_track) state.push(line('이용 통계 기록', SW[sw.usage_track] || '알 수 없음', 'features', sw.usage_track === 'off'));
     kids.push(el('div', { class: 'td-cols' },
       el('div', null, el('p', { class: 'eyebrow' }, '교회 살피기'), el('div', { class: 'card td-lines' }, ...(look.length ? look : [el('p', { class: 'td-empty' }, '살펴볼 교회가 없어요.')]))),
       el('div', null, el('p', { class: 'eyebrow' }, '지금 상태'), el('div', { class: 'card td-lines' }, ...state))));

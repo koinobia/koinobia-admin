@@ -116,6 +116,8 @@
     let body;
     Nav.remember(cur);
     paint(frame(cur, loading()), true);
+    // 오늘 숫자를 아직 안 받았으면(다른 메뉴로 바로 들어옴) 뒤에서 받아 메뉴 배지만 채운다. 실패해도 조용히 넘어간다
+    if (!S.today && cur !== 'today') api.today().then(t => { if (!S.admin) return; if (!S.today) { S.today = t; S.last = Date.now(); } if (my === S.seq) renav(cur); }, () => {});
     if (cur === 'today') {
       let al = null;
       try {
@@ -140,8 +142,8 @@
       let d;
       try {
         // 이번 주 숫자(060)는 못 받아도 교회 화면은 그대로 그린다(그 줄만 빠진다)
-        const r = await Promise.all([api.settingList(), api.churchList(), api.logList().catch(() => null), api.churchUsage().catch(e => (e && (e.code === 'login' || e.code === 'forbidden') ? Promise.reject(e) : null))]);
-        d = { settings: r[0], churches: r[1], log: r[2], usage: r[3] };
+        const r = await Promise.all([api.churchList(), api.logList().catch(() => null), api.churchUsage().catch(e => (e && (e.code === 'login' || e.code === 'forbidden') ? Promise.reject(e) : null))]);
+        d = { churches: r[0], log: r[1], usage: r[2] };
       } catch (e) { return my === S.seq && fail(e); }
       if (my !== S.seq) return;
       body = Views.churches.render(d);
@@ -229,15 +231,25 @@
       } catch (e) { return my === S.seq && fail(e); }
       if (my !== S.seq) return;
       body = Views.community.render(d);
-    } else if (cur === 'words' || cur === 'features') {
+    } else if (cur === 'features') {
+      // 스위치(admin_setting_list)는 늘 그리고, 기능 목록(059)은 못 받으면 그 칸에만 안내를 둔다
       let d;
-      try { d = await (cur === 'words' ? api.wordList() : api.featureList()); }
+      try {
+        const r = await Promise.all([api.settingList(), api.featureList().catch(e => (e && (e.code === 'login' || e.code === 'forbidden' || e.code === 'mfa') ? Promise.reject(e)
+          : { error: e.code === 'sql' ? '서버 SQL 059가 아직 없어요. pray-for docs/setup.md 59장의 안내대로 059_admin_words_features.sql을 넣어 주세요.' : (e.message || '불러오지 못했어요.') }))]);
+        d = Object.assign({}, r[1], { settings: r[0] });
+      } catch (e) { return my === S.seq && fail(e); }
+      if (my !== S.seq) return;
+      body = Views.features.render(d);
+    } else if (cur === 'words') {
+      let d;
+      try { d = await api.wordList(); }
       catch (e) {
         if (e.code === 'login' || e.code === 'forbidden') return my === S.seq && fail(e);
         d = { error: e.code === 'sql' ? '서버 SQL 059가 아직 없어요. pray-for docs/setup.md 59장의 안내대로 059_admin_words_features.sql을 넣어 주세요.' : (e.message || '불러오지 못했어요.') };
       }
       if (my !== S.seq) return;
-      body = Views[cur].render(d);
+      body = Views.words.render(d);
     } else if (cur === 'privacy') {
       let d;
       try {
