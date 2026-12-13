@@ -4,17 +4,15 @@
   const CFG = window.ADMIN_CONFIG || {};
   const { el, toast } = UI;
   const root = document.getElementById('app');
-  const MENU = [
-    ['today', '오늘'], ['apply', '교회 신청'], ['church', '교회'], ['accounts', '계정'], ['usage', '이용 통계'],
-    ['feedback', '의견함'], ['inquiry', '문의함'], ['cheers', '응원 글'], ['sums', '합계'], ['books', '교재'], ['community', '공동체'], ['words', '나쁜 말'], ['features', '기능'], ['privacy', '개인정보'], ['errors', '앱 오류'], ['storage', '서버 상태'], ['notice', '공지'], ['news', '소식'], ['log', '운영 기록']
-  ];
+  const MENU = Nav.MENU.concat([['more', '더 보기']]);   // 메뉴 묶음은 js/nav.js
   const S = { today: null, sess: null, admin: false, seq: 0, last: 0 };
   const BASE_TITLE = document.title;
   const EVERY = 5 * 60 * 1000;   // 열어 둔 화면의 '오늘' 숫자를 이 간격으로 조용히 다시 받는다
   const curKey = () => { const m = location.hash.match(/^#\/([a-z]+)/); return m && MENU.some(x => x[0] === m[1]) ? m[1] : 'today'; };
 
   const loading = () => el('p', { class: 'loading' }, '불러오는 중…');
-  function paint(node) { root.replaceChildren(node); setTitle(); }
+  // shell: 메뉴 뼈대가 있는 화면이면 true. 로그인·관리자 아님·오류 화면은 예전처럼 위 막대 + 가운데 카드로 둔다
+  function paint(node, shell) { document.body.classList.toggle('in-shell', !!shell); root.replaceChildren(node); setTitle(); }
   function errorView(msg, retry, net) {
     return el('div', { class: 'gate' }, el('h1', null, '코이노비아 앱 관리'),
       el('div', { class: 'card' },
@@ -69,18 +67,27 @@
     const n = S.admin ? badge('apply') + badge('feedback') + badge('community') + badge('inquiry') + badge('privacy') : 0;
     document.title = n ? '(' + n + ') ' + BASE_TITLE : BASE_TITLE;
   }
-  function menu(cur) {
-    return el('nav', { class: 'aa-menu', 'aria-label': '메뉴' }, ...MENU.map(([k, name]) => {
-      const n = badge(k);
-      return el('a', { class: 'aa-tab', href: '#/' + k, 'aria-current': k === cur ? 'page' : null },
-        name, n ? el('span', { class: 'aa-badge', 'aria-label': n + '건' }, n) : null);
-    }));
+  // 메뉴 뼈대: PC 왼쪽 메뉴(아래에 내 계정), 위 막대, 휴대폰 묶음 안 탭과 아래 메뉴. 가운데(.nv-body)에 화면이 들어간다
+  function frame(cur, body) {
+    return el('div', { class: 'nv-shell' }, Nav.side(cur, badge, me('side')),
+      el('div', { class: 'nv-main' }, Nav.bar(cur, Nav.openFind), Nav.sub(cur, badge), el('div', { class: 'nv-body' }, body)),
+      Nav.tabs(cur, badge));
   }
-  function footer() {
+  // 배지 숫자가 바뀌면 메뉴만 다시 그린다(화면은 그대로)
+  function renav(cur) {
+    const swap = (sel, node) => { const old = root.querySelector(sel); if (old && node) old.replaceWith(node); };
+    swap('.nv-side', Nav.side(cur, badge, me('side')));
+    swap('.nv-sub', Nav.sub(cur, badge));
+    swap('.nv-tabs', Nav.tabs(cur, badge));
+    if (cur === 'more') swap('.nv-more', Nav.more(badge, me('more')));
+    setTitle();
+  }
+  // 내 계정: 로그인 방법(옆 도움말 안에 화면 버전)·로그아웃·공용 컴퓨터 안내. PC는 왼쪽 메뉴 아래, 휴대폰은 더 보기 화면
+  function me(where) {
     const prov = S.sess && S.sess.provider || '';
-    const first = prov ? UI.withInfo(el('span', null, '로그인 방법 ' + prov), '화면 버전 ' + (CFG.VERSION || ''), { up: true, label: '화면 버전 보기' }) : el('span', null, '로그인 방법');
-    return el('footer', { class: 'aa-foot' },
-      el('div', { class: 'aa-foot-row' }, first, el('button', { class: 'btn ghost', type: 'button', onclick: logout }, '로그아웃')),
+    const first = prov ? UI.withInfo(el('span', null, '로그인 방법 ' + prov), '화면 버전 ' + (CFG.VERSION || ''), { up: where === 'side', label: '화면 버전 보기' }) : el('span', null, '로그인 방법');
+    return el('div', { class: 'nv-me ' + (where === 'side' ? 'nv-me-side' : 'card') },
+      el('div', { class: 'nv-me-row' }, first, el('button', { class: 'btn ghost small', type: 'button', onclick: logout }, Nav.icon('logout'), '로그아웃')),
       el('p', { class: 'hint' }, '공용 컴퓨터에서는 다 쓰고 로그아웃해 주세요.'));
   }
   function soon(name) {
@@ -92,18 +99,14 @@
     if (!S.today) return;
     const items = list.items || [];
     S.today.apply = { pending: items.filter(i => i.status === '대기').length, made: items.filter(i => i.status === '만듦').length };
-    const old = root.querySelector('.aa-menu');
-    if (old) old.replaceWith(menu('apply'));
-    setTitle();
+    renav('apply');
   }
 
   // 안 읽은 의견·새 신고 개수가 바뀌면 메뉴 옆 숫자를 맞춘다
   function countChanged(key, n, cur) {
     if (!S.today) return;
     S.today[key] = n;
-    const old = root.querySelector('.aa-menu');
-    if (old) old.replaceWith(menu(cur));
-    setTitle();
+    renav(cur);
   }
 
   async function showShell() {
@@ -111,7 +114,8 @@
     const cur = m && MENU.some(x => x[0] === m[1]) ? m[1] : 'today';
     const my = ++S.seq;           // 늦게 온 옛 요청은 버린다
     let body;
-    paint(el('div', null, menu(cur), loading()));
+    Nav.remember(cur);
+    paint(frame(cur, loading()), true);
     if (cur === 'today') {
       let al = null;
       try {
@@ -130,7 +134,7 @@
       } catch (e) { return my === S.seq && fail(e); }
       if (my !== S.seq) return;
       body = Views.apply.render(list, { changed: applyChanged });
-      paint(el('div', null, menu(cur), body, footer()));
+      paint(frame(cur, body), true);
       return;
     } else if (cur === 'church') {
       let d;
@@ -142,11 +146,15 @@
       if (my !== S.seq) return;
       body = Views.churches.render(d);
     } else if (cur === 'accounts') {
-      let d;
+      let d, q = '';
       try {
-        const r = await Promise.all([api.accountSummary(), api.accountList({ limit: Views.accounts.pageSize(), sort: Views.accounts.sortPref() }), api.churchList(),
+        // 찾기 창에서 온 주소(#/accounts?q=…)면 그 글로 찾은 목록부터 받는다. 주소는 깨끗이 되돌린다
+        const hq = /^#\/accounts\?(.*)$/.exec(location.hash);
+        q = hq ? String(new URLSearchParams(hq[1]).get('q') || '').trim().slice(0, 60) : '';
+        if (hq) { try { history.replaceState(null, '', location.pathname + location.search + '#/accounts'); } catch (e) { /* 주소만 못 지운다 */ } }
+        const r = await Promise.all([api.accountSummary(), api.accountList(Object.assign({ limit: Views.accounts.pageSize(), sort: Views.accounts.sortPref() }, q ? { q } : {})), api.churchList(),
           api.accountSuspended().catch(e => (e && (e.code === 'login' || e.code === 'forbidden' || e.code === 'mfa') ? Promise.reject(e) : null))]);
-        d = { summary: r[0], list: r[1], churches: r[2], suspended: r[3] };   // suspended가 null이면 서버 SQL 056이 없는 것
+        d = { summary: r[0], list: r[1], churches: r[2], suspended: r[3], q };   // suspended가 null이면 서버 SQL 056이 없는 것
       } catch (e) {
         if (e.code === 'login' || e.code === 'forbidden' || e.code === 'mfa') return my === S.seq && fail(e);
         d = { error: e.code === 'sql' ? '서버 SQL 053이 아직 없어요. pray-for docs/setup.md의 안내대로 053_admin_accounts_full.sql까지 넣으면 계정을 볼 수 있어요.' : (e.message || '불러오지 못했어요.') };
@@ -159,7 +167,7 @@
       if (my !== S.seq) return;
       if (S.today) S.today.feedback_unread = d.unread;
       body = Views.feedback.render(d, { changed: n => countChanged('feedback_unread', n, 'feedback') });
-      paint(el('div', null, menu(cur), body, footer()));
+      paint(frame(cur, body), true);
       return;
     } else if (cur === 'inquiry') {
       let d;
@@ -172,13 +180,13 @@
         if (my !== S.seq) return;
         body = el('section', null, el('h1', null, '문의함'), el('div', { class: 'card' }, el('p', { class: 'msg' },
           e.code === 'sql' ? '서버 SQL 057이 아직 없어요. pray-for docs/setup.md의 안내대로 057_notice_inquiry_version.sql을 넣으면 문의를 볼 수 있어요.' : (e.message || '불러오지 못했어요.'))));
-        paint(el('div', null, menu(cur), body, footer()));
+        paint(frame(cur, body), true);
         return;
       }
       if (my !== S.seq) return;
       if (S.today) S.today.inquiry_open = Number(d.counts && d.counts.open) || 0;
       body = Views.inquiry.render(d, { today: S.today, changed: n => countChanged('inquiry_open', n, 'inquiry') });
-      paint(el('div', null, menu(cur), body, footer()));
+      paint(frame(cur, body), true);
       return;
     } else if (cur === 'notice') {
       let d;
@@ -281,8 +289,10 @@
       body = Views.log.render(d);
     } else if (cur === 'usage') {
       body = Views.stats.render();
+    } else if (cur === 'more') {
+      body = Nav.more(badge, me('more'));
     } else body = soon(MENU.find(x => x[0] === cur)[1]);
-    paint(el('div', null, menu(cur), body, footer()));
+    paint(frame(cur, body), true);
     setTitle();
   }
 
@@ -295,10 +305,8 @@
       const r = await Promise.all([api.today(), cur === 'today' ? api.usage.alerts().then(x => x, e => (e && e.code === 'sql' ? 'sql' : null)) : null]);
       if (!S.admin || my !== S.seq) return;
       S.today = r[0]; S.last = Date.now();
-      const old = root.querySelector('.aa-menu');
-      if (old) old.replaceWith(menu(cur));
-      if (cur === 'today') { S.alerts = r[1]; const sec = root.querySelector('section'); if (sec) sec.replaceWith(Views.today.render(S.today, r[1])); }
-      setTitle();
+      renav(cur);
+      if (cur === 'today') { S.alerts = r[1]; const sec = root.querySelector('.nv-body > section'); if (sec) sec.replaceWith(Views.today.render(S.today, r[1])); }
     } catch (e) { /* 조용히 넘어간다 */ }
   }
 
@@ -333,6 +341,7 @@
     api.onSignedOut(() => { if (!window.AdminDemo) showLogin(); });
     // 교재 화면 안에서만 주소가 바뀌면(#/books/…) 교재 화면이 직접 옮겨 간다. 쓰던 과를 다시 받지 않는다
     window.addEventListener('hashchange', () => { if (!S.admin) return; if (curKey() === 'books' && Views.books && Views.books.onHash && Views.books.onHash()) return; showShell(); });
+    Nav.keys(() => S.admin);
     setInterval(refreshQuiet, EVERY);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.last > 60000) refreshQuiet(); });
     const back = await api.init();

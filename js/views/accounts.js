@@ -374,7 +374,7 @@
       return sec;
     }
     const st = { summary: d.summary, items: (d.list.items || []).slice(), total: num(d.list.total), offset: 0, size: pageSize(), view: viewPref(),
-      q: '', sort: sortPref(), app: '', provider: '', role: '', church: '', busy: false, err: '' };
+      q: String(d.q || ''), sort: sortPref(), app: '', provider: '', role: '', church: '', busy: false, err: '' };
     const churches = (d.churches && d.churches.items) || [];
     susp = d.suspended ? suspMap(d.suspended) : null;
     api.session().then(x => { meUid = String(x && x.uid || ''); }, () => {});

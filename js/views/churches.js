@@ -54,11 +54,12 @@
   function render(first) {
     const st = { sw: first.settings.items || [], list: first.churches.items || [], log: first.log && first.log.items || null,
       use: {}, open: {}, invite: {}, ask: {}, pick: {}, del: {}, swAsk: null, busy: false, add: false, q: '', f: '', logKind: '', logLimit: LOG_STEPS[0], logBusy: false, logErr: '', logOpen: false };
-    // 오늘 화면에서 온 링크(#/church?f=ended)를 읽는다. 허용된 값만 쓰고 주소는 깨끗이 되돌린다
+    // 오늘 화면에서 온 링크(#/church?f=ended)와 찾기 창의 글(#/church?q=…)을 읽는다. 허용된 값만 쓰고 주소는 깨끗이 되돌린다
     const hm = /^#\/church\?(.*)$/.exec(location.hash);
     if (hm) {
-      const f = new URLSearchParams(hm[1]).get('f');
+      const hp = new URLSearchParams(hm[1]), f = hp.get('f');
       if (FILTERS.some(x => x[0] === f)) st.f = f;
+      st.q = String(hp.get('q') || '').trim().slice(0, 40);   // 찾기 창에서 온 글(#/church?q=…)
       try { history.replaceState(null, '', location.pathname + location.search + '#/church'); } catch (e) { /* 주소만 못 지운다 */ }
     }
     ((first.usage && first.usage.items) || []).forEach(u => { if (u && u.id) st.use[u.id] = u; });
