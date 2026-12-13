@@ -163,6 +163,15 @@
     appAdminUnset: (uid, confirm) => rpc('admin_app_admin_unset', { p_uid: uid, p_confirm: confirm }),
     churchAdminSet: (app, church, user, name) => rpc('admin_church_admin_set', { p_app: app, p_church: church, p_user: user, p_name: name || '' }),
     churchAdminUnset: (app, adminId) => rpc('admin_church_admin_unset', { p_app: app, p_admin: adminId }),
+    // 나쁜 말 목록(pray-for 059). 낱말은 글자 그대로 찾는다. 빼기·복원은 목록의 pattern(찾는 식) 그대로 보낸다. 시험 글은 서버가 남기지 않는다. 서버 SQL 059가 없으면 code:'sql'로 실패한다
+    wordList: () => rpc('admin_word_list'),
+    wordAdd: (word, note) => rpc('admin_word_add', { p_word: word, p_note: note || '' }),
+    wordRemove: pattern => rpc('admin_word_remove', { p_pattern: pattern }),
+    wordRestore: pattern => rpc('admin_word_restore', { p_pattern: pattern }),
+    wordTest: text => rpc('admin_word_test', { p_text: text }),
+    // 기능 켜고 끄기(pray-for 059). app은 'koide'나 'didako', key는 sync·support·survey·feedback·accounts, off가 true면 끈다
+    featureList: () => rpc('admin_feature_list'),
+    featureSet: (app, key, off) => rpc('admin_feature_set', { p_app: app, p_key: key, p_off: !!off }),
     settingList: () => rpc('admin_setting_list'),
     settingSet: (key, value) => rpc('admin_setting_set', { p_key: key, p_value: value }),
     logList: limit => rpc('admin_log_list', { p_limit: limit || 50 }),
@@ -230,7 +239,8 @@
         ['046', '소식: 기존 글 옮기기·개발 노트', async () => { const r = await rpc('admin_news_list'); need(Number(r && r.v) >= 2); }],
         ['051', '계정 목록과 교회 관리자 지정', () => rpc('admin_account_summary')],
         ['053', '계정 표 보기와 회원 삭제', () => rpc('admin_account_list', { p_q: null, p_limit: 1, p_offset: 0, p_sort: 'email' })],
-        ['054', '운영자 넣고 빼기', async () => { try { await rpc('admin_app_admin_set', { p_uid: '00000000-0000-0000-0000-000000000000', p_confirm: '' }); } catch (e) { if (e && e.code === 'sql') throw e; } }]
+        ['054', '운영자 넣고 빼기', async () => { try { await rpc('admin_app_admin_set', { p_uid: '00000000-0000-0000-0000-000000000000', p_confirm: '' }); } catch (e) { if (e && e.code === 'sql') throw e; } }],
+        ['059', '나쁜 말 목록과 기능 켜고 끄기', () => rpc('admin_feature_list')]
       ];
       return Promise.all(probes.map(async ([num, use, call]) => {
         try { await call(); return { num, use, state: 'ok' }; }

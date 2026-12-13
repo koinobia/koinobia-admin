@@ -6,7 +6,7 @@
   const root = document.getElementById('app');
   const MENU = [
     ['today', '오늘'], ['apply', '교회 신청'], ['church', '교회'], ['accounts', '계정'], ['usage', '이용 통계'],
-    ['feedback', '의견함'], ['cheers', '응원 글'], ['books', '교재'], ['community', '공동체'], ['storage', '저장 공간'], ['news', '소식']
+    ['feedback', '의견함'], ['cheers', '응원 글'], ['books', '교재'], ['community', '공동체'], ['words', '나쁜 말'], ['features', '기능'], ['storage', '저장 공간'], ['news', '소식']
   ];
   const S = { today: null, sess: null, admin: false, seq: 0, last: 0 };
   const BASE_TITLE = document.title;
@@ -171,6 +171,15 @@
       } catch (e) { return my === S.seq && fail(e); }
       if (my !== S.seq) return;
       body = Views.community.render(d);
+    } else if (cur === 'words' || cur === 'features') {
+      let d;
+      try { d = await (cur === 'words' ? api.wordList() : api.featureList()); }
+      catch (e) {
+        if (e.code === 'login' || e.code === 'forbidden') return my === S.seq && fail(e);
+        d = { error: e.code === 'sql' ? '서버 SQL 059가 아직 없어요. pray-for docs/setup.md 59장의 안내대로 059_admin_words_features.sql을 넣어 주세요.' : (e.message || '불러오지 못했어요.') };
+      }
+      if (my !== S.seq) return;
+      body = Views[cur].render(d);
     } else if (cur === 'storage') {
       let d;
       try { d = await api.dbSize(); } catch (e) { return my === S.seq && fail(e); }

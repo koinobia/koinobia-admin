@@ -713,3 +713,11 @@ a.btn { text-decoration: none; }
 .ac-bar .ac-view { width: auto; }
 .ac-bar .ac-view .sw-opt { flex: none; }
 .ac-tbl td.w { white-space: normal; min-width: 6em; }
+/* 나쁜 말 목록(2026-12-13): 줄의 왼쪽(이름·설명)이 남는 폭을 차지하고, 시험 칸은 입력칸이 넓게 */
+.wd-row > div:first-child { flex: 1 1 11em; min-width: 0; }
+.wd-row .hint { margin: .15em 0 0; }
+.aa-form .wd-test { flex-wrap: nowrap; }
+.wd-test .field { flex: 1 1 auto; min-width: 0; }
+.wd-res .msg { margin: 0; }
+.wd-test .btn { flex: none; white-space: nowrap; min-height: 44px; }
+.card.aa-form.wd-card { margin: 12px 0; }

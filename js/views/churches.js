@@ -23,7 +23,8 @@
   const ACTION = {
     'church-create': '교회 만듦', 'church-rename': '이름 고침', 'church-plan': '이용 단계 기록', 'church-state': '멈춤·풀기', 'code-add': '코드 더함',
     'code-stop': '코드 멈춤', 'code-open': '코드 풀기', invite: '초대 링크 만듦', setting: '스위치 바꿈',
-    'news-save': '소식 글 저장', 'news-delete': '소식 글 지움'
+    'news-save': '소식 글 저장', 'news-delete': '소식 글 지움',
+    'word-add': '나쁜 말 추가', 'word-remove': '나쁜 말 삭제', 'word-restore': '나쁜 말 복원', feature: '기능 전환'
   };
   const LOG_STEPS = [50, 100, 200];
   const PLANS = ['시범', '무료', '유료'];
