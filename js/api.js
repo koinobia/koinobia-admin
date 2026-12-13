@@ -134,6 +134,8 @@
         const d = await rpc('didako_admin_cm_reports');
         t.reports_new = (Number(t.reports_new) || 0) + ((d && d.items) || []).reduce((n, i) => n + (Number(i.new_count) || 0), 0);
       } catch (e) { if (e && e.code === 'login') throw e; }
+      // 답 기다리는 문의(pray-for 057). 서버 SQL이 없으면 숫자를 붙이지 않는다
+      try { const c = await rpc('admin_inquiry_count'); t.inquiry_open = Number(c && c.open) || 0; } catch (e) { if (e && e.code === 'login') throw e; }
       return t;
     },
     // 교회 신청(035). 연락처·대표 목사님 이름이 들어 있으니 화면 메모리에서만 쓴다
@@ -198,6 +200,17 @@
     communityReportDone: (id, app) => rpc(app === 'didako' ? 'didako_admin_cm_report_done' : 'admin_community_report_done', { p_id: id }),
     communityMemberRemove: (id, member, app) => rpc(app === 'didako' ? 'didako_admin_cm_member_remove' : 'admin_community_member_remove', { p_id: id, p_member: member }),
     dbSize: () => rpc('admin_db_size'),
+    // 공지·문의·앱 버전 기준(pray-for 057). 서버 SQL이 없으면 code:'sql'로 실패한다. 공지 날짜는 한국 날짜 'YYYY-MM-DD'(시작일은 비면 지금부터)
+    noticeList: () => rpc('admin_notice_list'),
+    noticeSave: e => rpc('admin_notice_save', { p_id: e.id || null, p_app: e.app, p_tone: e.tone, p_title: e.title, p_body: e.body || '', p_from: e.from || null, p_to: e.to || null }),
+    noticeEnd: id => rpc('admin_notice_end', { p_id: id }),
+    noticeDelete: id => rpc('admin_notice_delete', { p_id: id }),
+    // 문의 글과 이메일은 운영자가 읽으라고 받은 것이라 화면 메모리에서만 쓴다. status는 open·answered·closed, app은 koide·didako·null
+    inquiryList: (status, app, limit) => rpc('admin_inquiry_list', { p_status: status || null, p_app: app || null, p_limit: limit || 50 }),
+    inquiryReply: (id, text) => rpc('admin_inquiry_reply', { p_id: id, p_reply: text }),
+    inquiryClose: (id, closed) => rpc('admin_inquiry_close', { p_id: id, p_closed: closed !== false }),
+    versionList: () => rpc('admin_version_list'),
+    versionSet: v => rpc('admin_version_set', { p_app: v.app, p_platform: 'ios', p_min: v.min || '', p_latest: v.latest || '', p_url: v.url || '' }),
     // 소식 글(045). 대문 사이트에 올릴 공개 글이라 기록 내용이 아니다. 서버 SQL 045가 없으면 code:'sql'로 실패한다. 날짜는 'YYYY-MM-DD'
     newsList: () => rpc('admin_news_list'),
     // 종류(공지·개발 노트)·앱 이름·참고 자료는 서버 SQL 046부터다. a.old(목록에 v가 없는 045 서버)면 보내지 않는다
@@ -230,7 +243,8 @@
         ['046', '소식: 기존 글 옮기기·개발 노트', async () => { const r = await rpc('admin_news_list'); need(Number(r && r.v) >= 2); }],
         ['051', '계정 목록과 교회 관리자 지정', () => rpc('admin_account_summary')],
         ['053', '계정 표 보기와 회원 삭제', () => rpc('admin_account_list', { p_q: null, p_limit: 1, p_offset: 0, p_sort: 'email' })],
-        ['054', '운영자 넣고 빼기', async () => { try { await rpc('admin_app_admin_set', { p_uid: '00000000-0000-0000-0000-000000000000', p_confirm: '' }); } catch (e) { if (e && e.code === 'sql') throw e; } }]
+        ['054', '운영자 넣고 빼기', async () => { try { await rpc('admin_app_admin_set', { p_uid: '00000000-0000-0000-0000-000000000000', p_confirm: '' }); } catch (e) { if (e && e.code === 'sql') throw e; } }],
+        ['057', '공지·문의함·앱 업데이트 안내', () => rpc('admin_notice_list')]
       ];
       return Promise.all(probes.map(async ([num, use, call]) => {
         try { await call(); return { num, use, state: 'ok' }; }

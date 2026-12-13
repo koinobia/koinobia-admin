@@ -6,7 +6,7 @@
   const root = document.getElementById('app');
   const MENU = [
     ['today', '오늘'], ['apply', '교회 신청'], ['church', '교회'], ['accounts', '계정'], ['usage', '이용 통계'],
-    ['feedback', '의견함'], ['cheers', '응원 글'], ['books', '교재'], ['community', '공동체'], ['storage', '저장 공간'], ['news', '소식']
+    ['feedback', '의견함'], ['inquiry', '문의함'], ['cheers', '응원 글'], ['books', '교재'], ['community', '공동체'], ['storage', '저장 공간'], ['notice', '공지'], ['news', '소식']
   ];
   const S = { today: null, sess: null, admin: false, seq: 0, last: 0 };
   const BASE_TITLE = document.title;
@@ -45,12 +45,12 @@
 
   function badge(key) {
     const t = S.today || {};
-    const n = key === 'apply' ? (t.apply && t.apply.pending) : key === 'feedback' ? t.feedback_unread : key === 'community' ? t.reports_new : 0;
+    const n = key === 'apply' ? (t.apply && t.apply.pending) : key === 'feedback' ? t.feedback_unread : key === 'community' ? t.reports_new : key === 'inquiry' ? t.inquiry_open : 0;
     return Number(n) > 0 ? Number(n) : 0;
   }
-  // 브라우저 탭 제목 앞에 할 일 개수(신청 기다림 + 안 읽은 의견 + 새 신고)를 붙인다. 다른 일을 하다가도 알 수 있다
+  // 브라우저 탭 제목 앞에 할 일 개수(신청 기다림 + 안 읽은 의견 + 새 신고 + 답 기다리는 문의)를 붙인다. 다른 일을 하다가도 알 수 있다
   function setTitle() {
-    const n = S.admin ? badge('apply') + badge('feedback') + badge('community') : 0;
+    const n = S.admin ? badge('apply') + badge('feedback') + badge('community') + badge('inquiry') : 0;
     document.title = n ? '(' + n + ') ' + BASE_TITLE : BASE_TITLE;
   }
   function menu(cur) {
@@ -143,6 +143,36 @@
       body = Views.feedback.render(d, { changed: n => countChanged('feedback_unread', n, 'feedback') });
       paint(el('div', null, menu(cur), body, footer()));
       return;
+    } else if (cur === 'inquiry') {
+      let d;
+      try {
+        const need = S.today ? null : api.today().then(t => { S.today = t; }, () => {});
+        d = await api.inquiryList('open', null, 50);
+        if (need) await need;
+      } catch (e) {
+        if (e.code === 'login' || e.code === 'forbidden') return my === S.seq && fail(e);
+        if (my !== S.seq) return;
+        body = el('section', null, el('h1', null, '문의함'), el('div', { class: 'card' }, el('p', { class: 'msg' },
+          e.code === 'sql' ? '서버 SQL 057이 아직 없어요. pray-for docs/setup.md의 안내대로 057_notice_inquiry_version.sql을 넣으면 문의를 볼 수 있어요.' : (e.message || '불러오지 못했어요.'))));
+        paint(el('div', null, menu(cur), body, footer()));
+        return;
+      }
+      if (my !== S.seq) return;
+      if (S.today) S.today.inquiry_open = Number(d.counts && d.counts.open) || 0;
+      body = Views.inquiry.render(d, { today: S.today, changed: n => countChanged('inquiry_open', n, 'inquiry') });
+      paint(el('div', null, menu(cur), body, footer()));
+      return;
+    } else if (cur === 'notice') {
+      let d;
+      try {
+        const r = await Promise.all([api.noticeList(), api.versionList()]);
+        d = { notices: r[0], versions: r[1] };
+      } catch (e) {
+        if (e.code === 'login' || e.code === 'forbidden') return my === S.seq && fail(e);
+        d = { error: e.code === 'sql' ? '서버 SQL 057이 아직 없어요. pray-for docs/setup.md의 안내대로 057_notice_inquiry_version.sql을 넣으면 공지를 쓸 수 있어요.' : (e.message || '불러오지 못했어요.') };
+      }
+      if (my !== S.seq) return;
+      body = Views.notice.render(d);
     } else if (cur === 'cheers') {
       let d;
       try { d = await api.cheerList(null); }
