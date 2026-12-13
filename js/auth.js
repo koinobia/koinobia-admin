@@ -64,7 +64,7 @@
       el('h1', null, '코이노비아 앱 관리'),
       el('div', { class: 'card' },
         UI.withInfo(el('p', { class: 'msg' }, el('b', null, '2단계 로그인 켜기')),
-          '운영자 사이트는 회원 삭제가 되는 곳이라 로그인한 뒤 휴대폰 인증 앱의 번호를 한 번 더 확인해요. Google Authenticator, Microsoft Authenticator 같은 인증 앱에서 그림(QR)을 찍어 주세요. 찍을 수 없으면 아래 글자를 직접 넣어요. 휴대폰을 잃어버리면 pray-for docs/setup.md 056 장을 보세요.',
+          '운영자 사이트는 회원 삭제가 되는 곳이라 로그인한 뒤 휴대폰 인증 앱의 번호를 한 번 더 확인해요. Google Authenticator, Microsoft Authenticator 같은 인증 앱에서 그림(QR)을 찍어 주세요. 찍을 수 없으면 아래 글자를 직접 넣어요. 휴대폰을 잃어버리면 Claude에게 2단계 로그인을 다시 등록하게 해 달라고 하세요.',
           { label: '2단계 로그인 도움말' }),
         el('img', { class: 'mfa-qr', src: String(info && info.qr || ''), alt: '인증 앱에 등록할 그림', width: '200', height: '200' }),
         el('p', { class: 'aa-code mfa-secret' }, secret),
@@ -83,7 +83,7 @@
       el('h1', null, '코이노비아 앱 관리'),
       el('div', { class: 'card' },
         UI.withInfo(el('p', { class: 'msg' }, el('b', null, '2단계 확인')),
-          '인증 앱에 보이는 여섯 자리 번호를 넣어 주세요. 휴대폰을 잃어버리면 pray-for docs/setup.md 056 장을 보세요.',
+          '인증 앱에 보이는 여섯 자리 번호를 넣어 주세요. 휴대폰을 잃어버리면 Claude에게 2단계 로그인을 다시 등록하게 해 달라고 하세요.',
           { label: '2단계 확인 도움말' }),
         inp, err, go,
         el('button', { class: 'btn ghost wide', type: 'button', onclick: onLogout }, '로그아웃')));

@@ -222,11 +222,11 @@
       '넣을 때도 뺄 때도 그 계정의 이메일을 다시 써야 해요. 내 계정은 여기서 뺄 수 없고, 운영자는 한 명 이상 남아야 해요.']);
     function idle() {
       showErr('');
-      box.replaceChildren(head(),
+      box.replaceChildren(...[head(),
         el('p', { class: 'hint' }, on ? '이 계정은 운영자예요.' : '운영자가 아니에요.'),
         el('div', { class: 'actions' }, el('button', { class: 'btn small ghost' + (on ? ' warn' : ''), type: 'button', onclick: ask,
           disabled: !on && !email }, on ? '운영자에서 빼기' : '운영자로 정하기')),
-        !on && !email ? el('p', { class: 'hint' }, '이메일이 없는 계정은 운영자로 정할 수 없어요.') : null, err);
+        !on && !email ? el('p', { class: 'hint' }, '이메일이 없는 계정은 운영자로 정할 수 없어요.') : null, err].filter(x => x != null));   // null을 그대로 넣으면 "null" 글자가 보인다
     }
     function ask() {
       const want = email ? email.trim().toLowerCase() : '해제';

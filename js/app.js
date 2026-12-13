@@ -39,7 +39,11 @@
   function showNotAdmin() { S.admin = false; setTitle(); paint(Auth.notAdminView(S.sess, logout)); }
   function fail(e) {
     if (e.code === 'login') return showLogin();
-    if (e.code === 'mfa') return load();   // 2단계 확인을 마치지 않았다: 상태를 다시 보고 2단계 화면으로 보낸다
+    if (e.code === 'mfa') {   // 2단계 확인을 마치지 않았다: 상태를 다시 보고 2단계 화면으로 보낸다
+      // 브라우저는 확인을 마쳤다고 보는데 서버가 계속 mfa라고 하면 끝없이 돈다: 방금(15초 안) 통과했으면 멈추고 안내한다
+      if (S.mfaOkAt && Date.now() - S.mfaOkAt < 15000) return paint(errorView('2단계 확인이 서버와 맞지 않아요. 로그아웃한 뒤 다시 로그인해 주세요.', load));
+      return load();
+    }
     if (e.code === 'forbidden') return showNotAdmin();
     paint(errorView(e.message, load));
   }
@@ -242,6 +246,7 @@
       state = await api.mfaState();
     } catch (e) { return e.code === 'mfa' ? paint(errorView(e.message, load)) : fail(e); }
     if (state.need !== 'none') return showMfa(state);
+    S.mfaOkAt = Date.now();   // 2단계 확인을 통과한 때(fail()의 무한 반복 막기에 쓴다)
     S.admin = true;
     showShell();
   }
