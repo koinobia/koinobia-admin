@@ -141,6 +141,8 @@
     applyMake: (id, name, code, dept) => rpc('church_apply_make', { p_id: id, p_name: name, p_code: code, p_dept: dept }),
     applyReject: (id, reason) => rpc('church_apply_reject', { p_id: id, p_reason: reason || '' }),
     applyGiveAdmin: id => rpc('church_apply_give_admin', { p_id: id }),
+    // 신청서 한 줄 지우기(055). 대기·만듦·거절 어느 것이든. 만든 교회는 그대로 둔다
+    applyDelete: id => rpc('church_apply_admin_delete', { p_id: id }),
     // 교회 목록·스위치(036). 사람 이름·계정 번호는 오지 않는다
     churchList: () => rpc('admin_church_list'),
     churchCreate: (name, kind, code, dept) => rpc('admin_church_create', { p_name: name, p_kind: kind, p_code: code, p_dept: dept }),
@@ -150,6 +152,9 @@
     churchState: (id, status) => rpc('admin_church_state', { p_id: id, p_status: status }),
     churchCode: (id, code, op) => rpc('admin_church_code', { p_id: id, p_code: code, p_op: op }),
     churchInvite: id => rpc('admin_church_invite', { p_id: id }),
+    // 교회 삭제(055). 확인은 지워질 것의 개수를 돌려준다. 지우기는 확인 글(교회 이름 그대로)이 맞아야 서버가 지운다
+    churchDeleteCheck: id => rpc('admin_church_delete_check', { p_id: id }),
+    churchDelete: (id, confirm) => rpc('admin_church_delete', { p_id: id, p_confirm: confirm }),
     // 계정(pray-for 051·053): 두 앱에 가입한 계정의 합계·목록(이메일 전체, 서버가 찾기·정렬·거르기)과 교회 관리자(전체 범위) 지정·해제, 회원 삭제. app은 'koide'나 'didako'.
     // 목록 o = {q, limit, offset, sort: new·old·seen·email, app, provider, role: church_admin·app_admin·none, church: in·out}. 서버 SQL 051이 없으면 code:'sql'로 실패한다
     accountSummary: () => rpc('admin_account_summary'),
