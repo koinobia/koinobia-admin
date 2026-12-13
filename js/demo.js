@@ -170,6 +170,31 @@
   const dcomms = {
     d1: { id: 'd1', app: 'didako', name: '수요 성경공부', status: '열림', created_at: '2026-11-03', endsOn: '2027-01-31', n: 6, reports: [{ id: 8, at: hAgo(21), reason: '괴롭히거나 불편해요', note: '', status: '새로', member: '소리', target: 'dm3' }] }
   };
+  // 목록(062)에만 쓰는 칸: 모임장 이메일, 기다리는 사람, 기간. 목록만 채우는 공동체도 몇 곳 더 둔다(쪽 넘기기는 ?demo&cmmany)
+  Object.assign(comms.g1, { lead: 'leader.morning@example.com', wait: 2, months: 3 });
+  Object.assign(comms.g2, { lead: 'example.lead@example.com', wait: 0, months: 1 });
+  Object.assign(comms.g3, { lead: null, wait: 1, months: 6 });
+  Object.assign(dcomms.d1, { lead: 'wed.study@example.com', wait: 0, months: 3 });
+  comms.g4 = { id: 'g4', app: 'koide', name: '닫힌 예시방', status: '닫음', created_at: '2026-08-11', endsOn: '2026-11-11', n: 0, reports: [], lead: null, wait: 0, months: 3, closed_at: '2026-12-01T10:00:00+09:00', closed_by: '관리자' };
+  dcomms.d2 = { id: 'd2', app: 'didako', name: '청년부 로마서 반', status: '열림', created_at: '2026-12-08', endsOn: dayAfterDemo(9), n: 4, reports: [], lead: 'romans.youth@example.com', wait: 1, months: 1 };
+  dcomms.d3 = { id: 'd3', app: 'didako', name: '새가족 성경 첫걸음', status: '끝맺음', created_at: '2026-09-01', endsOn: '2026-12-01', n: 7, reports: [], lead: 'first.step@example.com', wait: 0, months: 3 };
+  if (q.has('cmmany')) for (let i = 1; i <= 64; i++) comms['x' + i] = { id: 'x' + i, app: 'koide', name: '예시 공동체 ' + i, status: '열림', created_at: '2026-0' + (1 + i % 9) + '-1' + (i % 10), endsOn: '2027-03-01', n: 2 + i % 7, reports: [], lead: 'ex' + i + '@example.com', wait: 0, months: 6 };
+  function dayAfterDemo(n) { return new Date(Date.now() + 9 * 36e5 + n * 864e5).toISOString().slice(0, 10); }
+  const commList = a => {
+    const all = Object.values(comms).concat(Object.values(dcomms)).map(c => ({ app: c.app, id: c.id, name: c.name, status: c.status, months: c.months || null, ends_on: c.endsOn || null,
+      created_at: c.created_at, closed_at: c.closed_at || null, closed_by: c.closed_by || null, members: c.n, waiting: c.wait || 0, leader_email: c.lead || null,
+      reports: c.reports.length, reports_new: c.reports.filter(r => r.status === '새로').length }));
+    const qq = String(a.p_q || '').trim().toLowerCase();
+    const f = (mode === 'empty' ? [] : all).filter(c => (!a.p_app || c.app === a.p_app) && (!a.p_status || c.status === a.p_status)
+      && (!qq || c.name.toLowerCase().includes(qq) || String(c.leader_email || '').toLowerCase().includes(qq)))
+      .sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
+    const lim = Number(a.p_limit) || 50, off = Number(a.p_offset) || 0;
+    const sum = app => { const xs = (mode === 'empty' ? [] : all).filter(c => c.app === app); const today = dayAfterDemo(0), d14 = dayAfterDemo(14);
+      return { open: xs.filter(c => c.status === '열림').length, ended: xs.filter(c => c.status === '끝맺음').length, closed: xs.filter(c => c.status === '닫음').length,
+        members_open: xs.filter(c => c.status === '열림').reduce((n, c) => n + c.members, 0), new_30d: xs.filter(c => c.created_at >= dayAfterDemo(-30)).length,
+        ending_14d: xs.filter(c => c.status === '열림' && c.ends_on && c.ends_on >= today && c.ends_on <= d14).length }; };
+    return { items: f.slice(off, off + lim), total: f.length, limit: lim, offset: off, summary: { koide: sum('koide'), didako: sum('didako') } };
+  };
   const tokens = { 'demo-token': 'g1' };
   const reportItems = (store, hide) => hide ? [] : Object.values(store).map(c => {
     const nw = c.reports.filter(r => r.status === '새로');
@@ -684,6 +709,10 @@
         }
         if (name === 'admin_community_health') return ok(health());
         if (name === 'admin_community_reports') return ok(commReports());
+        if (name === 'admin_community_list') {
+          if (q.has('no062')) throw err('PGRST202', 'function not found', 404);
+          return ok(commList(a));
+        }
         if (q.has('nocm') && /^didako_admin_cm_/.test(name)) throw err('PGRST202', 'function not found', 404);
         if (name === 'didako_admin_cm_reports') return ok(dReports());
         if (name === 'admin_community_lookup' || name === 'didako_admin_cm_lookup') {
