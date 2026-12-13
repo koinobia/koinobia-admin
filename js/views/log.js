@@ -10,7 +10,9 @@
     member_remove: '공동체 지체 내보냄', report_done: '신고 처리함',
     account_delete: '회원 삭제', account_suspend: '계정 막음', account_unsuspend: '계정 막기 해제',
     admin_set: '교회 관리자 정함', admin_unset: '교회 관리자 해제', app_admin_add: '운영자 넣음', app_admin_remove: '운영자 뺌',
-    'word-add': '나쁜 말 추가', 'word-remove': '나쁜 말 삭제', 'word-restore': '나쁜 말 복원', feature: '기능 전환'
+    'word-add': '나쁜 말 추가', 'word-remove': '나쁜 말 삭제', 'word-restore': '나쁜 말 복원', feature: '기능 전환',
+    'notice-add': '공지 올림', 'notice-edit': '공지 수정', 'notice-end': '공지 내림', 'notice-delete': '공지 삭제',
+    'inquiry-reply': '문의 답함', 'inquiry-close': '문의 닫음', 'inquiry-reopen': '문의 다시 엶', 'version-set': '업데이트 기준 바꿈'
   };
   // 종류 단추: 누르면 그 이름 묶음으로 서버에서 다시 받는다
   const KINDS = [
@@ -19,7 +21,8 @@
     ['church', '교회', ['church-create', 'church-rename', 'church-state', 'church-plan', 'church-delete', 'code-add', 'code-stop', 'code-open', 'invite', 'apply-delete']],
     ['community', '공동체', ['member_remove', 'report_done']],
     ['setting', '설정', ['setting', 'usage-collect-log', 'feature', 'word-add', 'word-remove', 'word-restore']],
-    ['news', '소식', ['news-save', 'news-delete']]
+    ['news', '소식', ['news-save', 'news-delete']],
+    ['notice', '공지·문의', ['notice-add', 'notice-edit', 'notice-end', 'notice-delete', 'inquiry-reply', 'inquiry-close', 'inquiry-reopen', 'version-set']]
   ];
   const SWITCH = { church_open: '교회 문', church_apply: '교회 신청', community_open: '코이데 공동체', didako_community_open: '디다코 공동체', usage_track: '이용 통계 기록' };
   const SW = { off: '꺼짐', admins: '관리자만', on: '켜짐' };
@@ -63,6 +66,8 @@
       if (action === 'church-plan' && (m = /^(.+?)=(.+)$/.exec(x))) return (cname(m[1]) || m[1]) + ' ' + PLAN_ARROW + ' ' + m[2].replace('~', ', ~ ');
       if (action === 'church-delete' || action === 'apply-delete') { m = /^(?:kind|status)=(.*)$/.exec(x); return m ? m[1] : x; }
       if (action === 'account_delete' && (m = /^provider=(.*)$/.exec(x))) return (PROV[m[1]] || m[1]) + ' 계정';
+      if (/^(notice-add|notice-edit|inquiry-reply|inquiry-close|inquiry-reopen)$/.test(action) && (m = /^app=(\w+)$/.exec(x))) return { all: '두 앱', koide: '코이데', didako: '디다코' }[m[1]] || m[1];
+      if (action === 'version-set' && (m = /^app=(\w+) min=([\d.]*) latest=([\d.]*)$/.exec(x))) return (APPS[m[1]] || m[1]) + ', 최신 ' + (m[3] || '없음') + ', 꼭 ' + (m[2] || '없음');
       if (/^(church-create|church-rename|code-add|code-stop|code-open|invite)$/.test(action)) return cname(x) || x;
       return x;
     }

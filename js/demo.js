@@ -10,6 +10,7 @@
    (소식 045·046) ?demo&no045 소식 글 함수가 없는 모양  ?demo&no046 개발 노트·옮기기 전(045만 있는) 서버 모양  ?demo=empty 글이 없는 모양. 글 쓰기·올리기·지우기는 메모리에만 반영
    (계정 051) ?demo&no051 계정 목록·교회 관리자 지정 함수가 없는 모양  ?demo=empty 계정 없음. 지정·해제는 메모리에만 반영
    (공동체 신고 gbs 042) ?demo&nocm 디다코 공동체 신고 함수가 없는 모양(코이데만 보임)
+   (공지·문의함 057) ?demo&no057 공지·문의·앱 버전 기준 함수가 없는 모양  ?demo=empty 공지·문의 없음. 쓰기는 메모리에만 반영
    (이름이 나오는 화면을 만들 때 `<b>굵게</b>`처럼 HTML을 넣어 글자로만 보이는지 본다) */
 (function () {
   const q = new URLSearchParams(location.search);
@@ -561,6 +562,66 @@
   };
   const clone = v => JSON.parse(JSON.stringify(v));
   const MFA_QR = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21" shape-rendering="crispEdges"><rect width="21" height="21" fill="#fff"/><path fill="#000" d="M1 1h7v7H1zM13 1h7v7h-7zM1 13h7v7H1zM3 3v3h3V3zM15 3v3h3V3zM3 15v3h3v-3zM10 1h2v2h-2zM10 5h2v3h-2zM9 10h3v2H9zM13 10h2v3h-2zM16 12h4v2h-4zM10 14h3v2h-3zM14 16h2v4h-2zM18 17h2v3h-2zM10 18h2v2h-2z"/></svg>');
+  // 공지·문의·앱 버전 기준(pray-for 057). ?demo&no057 서버 SQL이 없는 모양, ?demo=empty 공지·문의 없음. 쓰기는 메모리에만 반영
+  const nqDay = n => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+  const nqKst = (s, end) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return null; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + (end ? 1 : 0), -9)); return d; };
+  const notices = mode === 'empty' ? [] : [
+    { id: 'n1', app: 'all', tone: 'warn', title: '12월 20일 밤 11시에 점검해요', body: '30분쯤 앱이 열리지 않을 수 있어요.', starts_at: nqDay(-1).toISOString(), ends_at: nqDay(7).toISOString(), created_at: nqDay(-1).toISOString() },
+    { id: 'n2', app: 'koide', tone: 'info', title: '기도 노트에 <b>예시</b> 기록이 생겼어요', body: '', starts_at: nqDay(2).toISOString(), ends_at: nqDay(9).toISOString(), created_at: nqDay(-2).toISOString() },
+    { id: 'n3', app: 'didako', tone: 'info', title: '새 교재가 나왔어요', body: '교재 탭에서 볼 수 있어요.', starts_at: nqDay(-20).toISOString(), ends_at: nqDay(-5).toISOString(), created_at: nqDay(-20).toISOString() }
+  ];
+  const noticeOut = () => ({ items: clone(notices.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+    .map(n => Object.assign({}, n, { state: new Date(n.starts_at) > new Date() ? 'soon' : new Date(n.ends_at) > new Date() ? 'on' : 'off' }))) });
+  const inqs = mode === 'empty' ? [] : [
+    { id: 'q1', app: 'koide', place: 'note', at: nqDay(-3).toISOString(), body: '기도 시간 알림이 가끔 늦게 와요. 아이폰이에요.', ver: '1.0', email: 'yesi.kim@example.com', provider: 'kakao', reply: null, replied_at: null, seen: false, closed: false },
+    { id: 'q2', app: 'didako', place: 'community', at: nqDay(-1).toISOString(), body: '<i>모임장</i>을 다른 분께 넘기고 싶어요. 어디서 하나요?', ver: '', email: 'leader.demo@example.com', provider: 'google', reply: null, replied_at: null, seen: false, closed: false },
+    { id: 'q3', app: 'koide', place: 'church', at: nqDay(-6).toISOString(), body: '교회 코드를 잃어버렸어요.', ver: '', email: 'park.demo@example.com', provider: 'apple', reply: '교회 관리자께 여쭤 보시면 더보기에서 코드를 다시 볼 수 있어요.', replied_at: nqDay(-5).toISOString(), seen: true, closed: false },
+    { id: 'q4', app: 'didako', place: 'note', at: nqDay(-12).toISOString(), body: '고마워요!', ver: '', email: '', provider: 'kakao', reply: null, replied_at: null, seen: false, closed: true }
+  ];
+  const vers = [{ app: 'koide', platform: 'ios', min_ver: '', latest_ver: '1.1', store_url: '', updated_at: null }, { app: 'didako', platform: 'ios', min_ver: '', latest_ver: '', store_url: '', updated_at: null }];
+  const inqState = x => x.closed ? 'closed' : x.reply ? 'answered' : 'open';
+  function nqDemo(name, a) {
+    if (!/^admin_(notice|inquiry|version)_/.test(name)) return undefined;
+    if (q.has('no057')) throw err('PGRST202', 'function not found', 404);
+    if (name === 'admin_notice_list') return noticeOut();
+    if (name === 'admin_notice_save') {
+      const t = String(a.p_title || '').trim(), b = String(a.p_body || '').trim();
+      if (!t) throw bad('제목을 적어 주세요.');
+      if (!a.p_to) throw bad('끝 날짜를 골라 주세요.');
+      if (a.p_from && a.p_to < a.p_from) throw bad('끝 날짜가 시작일보다 빨라요.');
+      const from = a.p_from ? nqKst(a.p_from) : new Date(), s0 = from > new Date() ? from : new Date();
+      let n = notices.find(x => x.id === a.p_id);
+      if (!n) { n = { id: 'n' + Date.now(), created_at: new Date().toISOString(), starts_at: s0.toISOString() }; notices.push(n); }
+      else if (new Date(n.starts_at) > new Date() || a.p_from) n.starts_at = s0.toISOString();
+      Object.assign(n, { app: a.p_app, tone: a.p_tone === 'warn' ? 'warn' : 'info', title: t, body: b, ends_at: nqKst(a.p_to, true).toISOString() });
+      return noticeOut();
+    }
+    if (name === 'admin_notice_end') { const n = notices.find(x => x.id === a.p_id); if (!n) throw bad('그 공지를 찾지 못했어요.'); n.ends_at = new Date().toISOString(); return noticeOut(); }
+    if (name === 'admin_notice_delete') { const i = notices.findIndex(x => x.id === a.p_id); if (i < 0) throw bad('그 공지를 찾지 못했어요.'); notices.splice(i, 1); return noticeOut(); }
+    if (name === 'admin_inquiry_count') return { open: inqs.filter(x => inqState(x) === 'open').length };
+    if (name === 'admin_inquiry_list') {
+      const pool = inqs.filter(x => !a.p_app || x.app === a.p_app);
+      const counts = { open: 0, answered: 0, closed: 0 }; pool.forEach(x => { counts[inqState(x)]++; });
+      const items = pool.filter(x => !a.p_status || inqState(x) === a.p_status)
+        .sort((x, y) => a.p_status === 'open' ? String(x.at).localeCompare(String(y.at)) : String(y.at).localeCompare(String(x.at)));
+      return { counts, items: clone(items.slice(0, Number(a.p_limit) || 50)) };
+    }
+    if (name === 'admin_inquiry_reply') {
+      const x = inqs.find(i => i.id === a.p_id); if (!x) throw bad('그 문의를 찾지 못했어요. 보낸 분이 탈퇴했을 수 있어요.');
+      const t = String(a.p_reply || '').trim(); if (!t) throw bad('답을 적어 주세요.');
+      Object.assign(x, { reply: t, replied_at: new Date().toISOString(), seen: false }); return { ok: true };
+    }
+    if (name === 'admin_inquiry_close') { const x = inqs.find(i => i.id === a.p_id); if (!x) throw bad('그 문의를 찾지 못했어요.'); x.closed = a.p_closed !== false; return { ok: true }; }
+    if (name === 'admin_version_list') return { items: clone(vers) };
+    if (name === 'admin_version_set') {
+      const re = /^\d{1,4}(\.\d{1,4}){0,2}$/, mn = String(a.p_min || '').trim(), lt = String(a.p_latest || '').trim(), u = String(a.p_url || '').trim();
+      if ((mn && !re.test(mn)) || (lt && !re.test(lt))) throw bad('버전은 1.2.0처럼 숫자와 점으로 적어 주세요.');
+      if (u && !/^https:\/\/(apps\.apple\.com|play\.google\.com)\//.test(u)) throw bad('앱스토어 주소(https://apps.apple.com/…)를 넣어 주세요.');
+      Object.assign(vers.find(v => v.app === a.p_app), { min_ver: mn, latest_ver: lt, store_url: u, updated_at: new Date().toISOString() });
+      return { items: clone(vers) };
+    }
+    return undefined;
+  }
   window.AdminDemo = {
     mode,
     mfaState: () => Promise.resolve({ need: mfaNeed, factorId: 'demo-factor' }),
@@ -680,6 +741,7 @@
           const from = new Date(mon); from.setMonth(from.getMonth() - (m - 1));
           return ok({ from: iso(from), to: iso(mon), months: m, items, total: { koide: tk, didako: td, all: tk + td } });
         }
+        { const nq = nqDemo(name, a); if (nq !== undefined) return ok(nq); }
         if (name === 'admin_db_size') return ok(dbSize());
         if (name === 'admin_server_status' || /^admin_backup_/.test(name)) {
           if (q.has('no058')) throw err('PGRST202', 'not found', 404);

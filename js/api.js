@@ -29,7 +29,7 @@
     if (m) return fail('forbidden', m[1]);
     m = /^(bad|busy): ([\s\S]*)$/.exec(msg);
     if (m) return fail(m[1], m[2]);
-    if (sql === 'PGRST202' || status === 404) return fail('sql', '서버 SQL이 아직 없어요. docs/setup.md의 안내대로 036·037·040·045·051·056·058 중 필요한 번호를 넣어 주세요(교재는 디다코 005·007·034).');
+    if (sql === 'PGRST202' || status === 404) return fail('sql', '서버 SQL이 아직 없어요. docs/setup.md의 안내대로 036·037·040·045·051·056·057·058 중 필요한 번호를 넣어 주세요(교재는 디다코 005·007·034).');
     if (sql === '57014') return fail('slow', '서버가 시간 안에 답하지 못했어요. 기간을 줄여 보세요.');
     if (status === 0 || /fetch|network|abort/i.test(msg + String(err && err.name || ''))) return fail('net', '서버가 답하지 않아요. 잠시 뒤 다시 해 주세요.');
     return fail('bad', '서버가 받지 못했어요. 잠시 뒤 다시 해 주세요.');
@@ -135,6 +135,13 @@
       try {
         const d = await rpc('didako_admin_cm_reports');
         t.reports_new = (Number(t.reports_new) || 0) + ((d && d.items) || []).reduce((n, i) => n + (Number(i.new_count) || 0), 0);
+      } catch (e) { if (e && e.code === 'login') throw e; }
+      // 답 기다리는 문의(pray-for 057). 서버 SQL이 없으면 숫자를 붙이지 않는다
+      try { const c = await rpc('admin_inquiry_count'); t.inquiry_open = Number(c && c.open) || 0; } catch (e) { if (e && e.code === 'login') throw e; }
+      // 개인정보 요청·앱 오류 숫자(061). 서버 SQL 061이 없으면 숫자 없이 그린다
+      try {
+        const c = await rpc('admin_care_counts');
+        t.privacy_open = Number(c && c.privacy_open) || 0; t.privacy_late = Number(c && c.privacy_late) || 0; t.errors_new = Number(c && c.errors_new) || 0;
       } catch (e) { if (e && e.code === 'login') throw e; }
       return t;
     },
@@ -266,6 +273,28 @@
     // 백업(058): 정해 둔 표 목록과 줄 수(부르면 운영 기록에 '백업'이 남는다), 표 하나의 한 쪽(next가 null이면 끝). 운영자 사이트에서 이미 볼 수 있는 표만 준다
     backupList: () => rpc('admin_backup_list'),
     backupPage: (key, offset) => rpc('admin_backup_page', { p_key: key, p_offset: offset || 0 }),
+    // 공지·문의·앱 버전 기준(pray-for 057). 서버 SQL이 없으면 code:'sql'로 실패한다. 공지 날짜는 한국 날짜 'YYYY-MM-DD'(시작일은 비면 지금부터)
+    noticeList: () => rpc('admin_notice_list'),
+    noticeSave: e => rpc('admin_notice_save', { p_id: e.id || null, p_app: e.app, p_tone: e.tone, p_title: e.title, p_body: e.body || '', p_from: e.from || null, p_to: e.to || null }),
+    noticeEnd: id => rpc('admin_notice_end', { p_id: id }),
+    noticeDelete: id => rpc('admin_notice_delete', { p_id: id }),
+    // 문의 글과 이메일은 운영자가 읽으라고 받은 것이라 화면 메모리에서만 쓴다. status는 open·answered·closed, app은 koide·didako·null
+    inquiryList: (status, app, limit) => rpc('admin_inquiry_list', { p_status: status || null, p_app: app || null, p_limit: limit || 50 }),
+    inquiryReply: (id, text) => rpc('admin_inquiry_reply', { p_id: id, p_reply: text }),
+    inquiryClose: (id, closed) => rpc('admin_inquiry_close', { p_id: id, p_closed: closed !== false }),
+    versionList: () => rpc('admin_version_list'),
+    versionSet: v => rpc('admin_version_set', { p_app: v.app, p_platform: 'ios', p_min: v.min || '', p_latest: v.latest || '', p_url: v.url || '' }),
+    // 개인정보 요청함·약관 동의·앱 오류(pray-for 061). 요청 글·이메일은 운영자가 읽으라고 받은 것이라 화면 메모리에서만 쓴다. 서버 SQL 061이 없으면 code:'sql'로 실패한다
+    careCounts: () => rpc('admin_care_counts'),
+    privacyList: done => rpc('admin_privacy_list', { p_done: done || 30 }),
+    privacyAdd: (kind, contact, text, received) => rpc('admin_privacy_add', { p_kind: kind, p_contact: contact, p_text: text || '', p_received: received || null }),
+    privacyUpdate: (id, status, answer, memo) => rpc('admin_privacy_update', { p_id: id, p_status: status, p_answer: answer || '', p_memo: memo || '' }),
+    termsOverview: () => rpc('admin_terms_overview'),
+    termsVersionAdd: (ver, note) => rpc('admin_terms_version_add', { p_ver: ver, p_note: note }),
+    termsLookup: q => rpc('admin_terms_lookup', { p_q: q }),
+    // 앱 오류. app은 'koide'·'didako'·null(둘 다), days는 1·7·30
+    errorList: (app, days) => rpc('admin_error_list', { p_app: app || null, p_days: days || 7 }),
+    errorResolve: (id, on) => rpc('admin_error_resolve', { p_id: id, p_on: !!on }),
     // 소식 글(045). 대문 사이트에 올릴 공개 글이라 기록 내용이 아니다. 서버 SQL 045가 없으면 code:'sql'로 실패한다. 날짜는 'YYYY-MM-DD'
     newsList: () => rpc('admin_news_list'),
     // 종류(공지·개발 노트)·앱 이름·참고 자료는 서버 SQL 046부터다. a.old(목록에 v가 없는 045 서버)면 보내지 않는다
@@ -299,8 +328,10 @@
         ['051', '계정 목록과 교회 관리자 지정', () => rpc('admin_account_summary')],
         ['053', '계정 표 보기와 회원 삭제', () => rpc('admin_account_list', { p_q: null, p_limit: 1, p_offset: 0, p_sort: 'email' })],
         ['054', '운영자 넣고 빼기', async () => { try { await rpc('admin_app_admin_set', { p_uid: '00000000-0000-0000-0000-000000000000', p_confirm: '' }); } catch (e) { if (e && e.code === 'sql') throw e; } }],
+        ['057', '공지·문의함·앱 업데이트 안내', () => rpc('admin_notice_list')],
         ['058', '서버 상태와 백업', () => rpc('admin_server_status')],
-        ['059', '나쁜 말 목록과 기능 켜고 끄기', () => rpc('admin_feature_list')]
+        ['059', '나쁜 말 목록과 기능 켜고 끄기', () => rpc('admin_feature_list')],
+        ['061', '개인정보 요청함·약관 동의·앱 오류', () => rpc('admin_care_counts')]
       ];
       return Promise.all(probes.map(async ([num, use, call]) => {
         try { await call(); return { num, use, state: 'ok' }; }

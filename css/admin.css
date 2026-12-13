@@ -760,3 +760,29 @@ a.btn { text-decoration: none; }
 .wd-res .msg { margin: 0; }
 .wd-test .btn { flex: none; white-space: nowrap; min-height: 44px; }
 .card.aa-form.wd-card { margin: 12px 0; }
+/* 공지·문의함(2026-12-13, 서버 pray-for 057) */
+.nq-ed { max-width: 640px; }
+textarea.field.nq-body { min-height: 6.5em; resize: vertical; line-height: 1.6; }
+.nq-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.nq-dates .field { width: 100%; min-width: 0; }
+.nq-title { overflow-wrap: anywhere; word-break: keep-all; line-height: 1.45; }
+.nq-reply { display: flex; flex-direction: column; gap: .35em; padding: .8em; border-radius: 12px; background: var(--accent-soft); }
+.nq-reply .label { color: var(--accent); }
+.nq-h2 { margin: 28px 0 10px; }
+.nq-also { margin-bottom: 8px; }
+.nq-also .btn { text-decoration: none; }
+.fb-text.nq-text { word-break: keep-all; }
+/* 개인정보(요청함·약관 동의)와 앱 오류(2026-12-13, pray-for 061) */
+.pv-part + .pv-part { margin-top: 32px; }
+.pv-part > .tip-row:first-child h2, .pv-part > h2:first-child { margin-top: 8px; }
+.pv-done { margin-top: 14px; }
+.pv-ans { background: var(--surface-2); border-radius: 10px; padding: .6em .8em; display: flex; flex-direction: column; gap: .2em; }
+.pv-ans .hint { margin: 0; }
+.pv-text { min-height: 5em; resize: vertical; }
+.pv-find { flex-wrap: nowrap; }
+.pv-find .field { flex: 1; min-width: 0; }
+.pv-look { margin-top: 14px; }
+.pv-acct { border-top: 1px solid var(--line); padding-top: .6em; display: flex; flex-direction: column; gap: .2em; }
+.pv-acct p { margin: 0; overflow-wrap: anywhere; }
+.er-msg { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em; }
+.er-src { overflow-wrap: anywhere; }
