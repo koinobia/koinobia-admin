@@ -220,6 +220,10 @@
     feedbackList: (limit, unreadOnly) => rpc('admin_feedback_list', { p_limit: limit, p_unread_only: !!unreadOnly }),
     feedbackRead: id => rpc('admin_feedback_mark_read', { p_id: id }),
     // 디다코 함께하기 응원 글(gbs supabase/037). before: 앞서 본 마지막 번호(없으면 맨 새 글부터). 한 번에 50건
+    // 합계(서버 060): 교회마다 이번 주 쓴 사람, 후원 합계, 탈퇴 이유 합계(최근 months달). 1~4명은 서버가 {n:null, small:true}로 가린다
+    churchUsage: () => rpc('admin_church_usage'),
+    supportSums: () => rpc('admin_support_sums'),
+    leaveReasons: months => rpc('admin_leave_reasons', { p_months: Number(months) || 12 }),
     cheerList: before => rpc('didako_support_cheer_list', { p_before: before == null ? null : Number(before), p_limit: 50 }),
     communityHealth: () => rpc('admin_community_health'),
     // 새 신고가 있는 공동체. 코이데(pray-for 036·050)와 디다코(gbs 042)를 합쳐 오래된 신고 순으로 준다. 줄마다 app이 'koide'나 'didako'다.
