@@ -141,7 +141,7 @@
       // 개인정보 요청·앱 오류 숫자(061). 서버 SQL 061이 없으면 숫자 없이 그린다
       try {
         const c = await rpc('admin_care_counts');
-        t.privacy_open = Number(c && c.privacy_open) || 0; t.privacy_late = Number(c && c.privacy_late) || 0; t.errors_new = Number(c && c.errors_new) || 0;
+        t.privacy_open = Number(c && c.privacy_open) || 0; t.privacy_late = Number(c && c.privacy_late) || 0; t.privacy_soon = Number(c && c.privacy_soon) || 0; t.errors_new = Number(c && c.errors_new) || 0;
       } catch (e) { if (e && e.code === 'login') throw e; }
       return t;
     },
