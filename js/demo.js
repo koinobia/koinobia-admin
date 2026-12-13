@@ -4,6 +4,7 @@
    (이용 통계) ?demo=small 038 이전 서버 모양 확인용(거의 다 가림)  ?demo=empty 기록 없음(가린 값 없음)  ?demo=error 첫 호출 뒤 이용 통계 호출이 계속 실패
    (이용 단계 042) ?demo&no042 교회 카드에 이용 단계 칸이 없는 옛 서버 모양(오늘 화면 줄도 없음)  이용 단계 저장은 메모리에만 반영
    ?demo&db=72 / ?demo&db=95  저장 공간 사용 비율을 바꿔 본다(기본 50)
+   (서버 상태 058) ?demo&srv=warn 경고가 모두 걸린 모양  ?demo&no058 함수가 없는 모양  ?demo=error&net 서버가 답하지 않을 때(잠든 서버 안내)
    (이용 통계 040) ?demo&no040 핵심 지표·이상 신호·기능과 다시 오기·묶음 비교·출시 표시 함수가 없는 모양  &floor 오래된 기록이 접힌 모양  &alert=none|off|quiet 이상 신호 없음·기록 꺼짐·조용한 앱
    (이용 통계 041) ?demo&no041 연구 탭(코드북·수집 변경 기록·연구용 내보내기) 함수가 없는 모양. 수집 변경 기록 추가는 메모리에만 반영
    (소식 045·046) ?demo&no045 소식 글 함수가 없는 모양  ?demo&no046 개발 노트·옮기기 전(045만 있는) 서버 모양  ?demo=empty 글이 없는 모양. 글 쓰기·올리기·지우기는 메모리에만 반영
@@ -155,6 +156,34 @@
   const dbSize = () => ({
     bytes: Math.round(524288000 * dbPct / 100), limit_bytes: 524288000, percent: dbPct, usage_events: mode === 'empty' ? 0 : 18342, oldest_event: mode === 'empty' ? null : '2026-04-21T03:00:00+09:00',
     top_tables: [['usage_event', 61865984, 18342], ['church_item', 20971520, 9120], ['church_member', 4194304, 1210], ['church_household', 2097152, 640], ['auth_user', 1048576, 480], ['admin_log', 524288, 120], ['church_dept', 262144, 60], ['church_code', 131072, 30], ['church_link', 65536, 12], ['koide_setting', 32768, 6]].map(t => ({ table: t[0], bytes: t[1], rows: t[2] }))
+  });
+  // 서버 상태(058). ?demo&srv=warn 한도·잠듦·자동 작업 실패·밀린 알림이 모두 걸린 모양  ?demo=empty 막 만든 서버 모양  ?demo&no058 함수가 없는 모양
+  //   (오류 화면의 '서버가 잠들었을 수 있어요' 안내는 ?demo=error&net)
+  const srvStatus = () => {
+    const warn = q.get('srv') === 'warn', fresh = mode === 'empty';
+    return {
+      checked_at: new Date().toISOString(),
+      db: { bytes: dbSize().bytes, limit: 524288000 },
+      files: { ok: true, bytes: warn ? 966367641 : fresh ? 0 : 52428800, count: fresh ? 0 : 340, limit: 1073741824 },
+      users: { total: fresh ? 0 : accts.length + 470, active30: warn ? 36500 : fresh ? 0 : 212, limit: 50000 },
+      activity: { last_use: fresh ? null : dayAgo(warn ? 6 : 0), last_sign_in: fresh ? null : dayAgo(warn ? 6 : 0), pause_days: 7 },
+      connections: { now: warn ? 52 : 9, max: 60 },
+      cron: fresh ? { ok: false } : { ok: true,
+        jobs: [{ name: 'church_tidy', schedule: '30 17 * * *', active: true, last_at: dayAgo(warn ? 1 : 0), last_status: warn ? 'failed' : 'succeeded', fails7: warn ? 3 : 0 },
+               { name: 'usage_cleanup', schedule: '10 18 1 * *', active: !warn, last_at: dayAgo(12), last_status: 'succeeded', fails7: 0 }],
+        last_fail: warn ? { name: 'church_tidy', at: dayAgo(1), msg: 'ERROR: canceling statement due to statement timeout <b>굵게</b>' } : null },
+      errors: { ok: true, koide: warn ? 48 : fresh ? 0 : 3, didako: warn ? 12 : fresh ? 0 : 1, koide_before: warn ? 9 : fresh ? 0 : 4, didako_before: warn ? 2 : 0, last_at: fresh ? null : dayAgo(1) },
+      push: { ok: true, pending: warn ? 7 : 0, oldest_at: warn ? dayAgo(0.1) : null }
+    };
+  };
+  // 백업 표(058). 화면 확인용으로 지어낸 줄 몇 개만 둔다(한 쪽 2줄이라 쪽 넘기기도 본다)
+  const bkTables = () => ({
+    accounts: accts.map(x => ({ id: x.uid, email: x.email, created_at: x.created_at, last_sign_in_at: x.last_sign_in_at, raw_app_meta_data: { provider: x.provider, providers: x.providers } })),
+    app_admin: accts.filter(x => x.app_admin).map(x => ({ user_id: x.uid, added_at: x.created_at })),
+    church: churches.map(c => ({ id: c.id, name: c.name, kind: c.kind, status: c.status, plan: c.plan, created_at: c.created_at })),
+    feedback: fbAll.map(f => clone(f)),
+    news_post: newsAll.map(n => clone(n)),
+    koide_setting: Object.keys(settings).map(k => ({ key: k, value: settings[k] }))
   });
   const today = () => ({
     apply: { pending: applies.filter(a => a.status === '대기').length, made: applies.filter(a => a.status === '만듦').length },
@@ -506,7 +535,7 @@
     mode,
     rpc: (name, a) => new Promise((ok, no) => setTimeout(() => {
       if (mode === 'out') return no(err('28000', 'login', 401));
-      if (mode === 'error' && !failed) { failed = true; return no(err('XX000', 'internal', 500)); }
+      if (mode === 'error' && !failed) { failed = true; return no(q.has('net') ? err('', 'Failed to fetch', 0) : err('XX000', 'internal', 500)); }
       if (name === 'admin_me') return ok({ admin: mode !== 'notadmin' });
       if (mode === 'notadmin') return no(err('P0001', 'bad: 앱 관리자만 할 수 있어요.', 400));
       if (name === 'admin_today') return ok(today());
@@ -584,6 +613,15 @@
           return ok({ ok: true });
         }
         if (name === 'admin_db_size') return ok(dbSize());
+        if (name === 'admin_server_status' || /^admin_backup_/.test(name)) {
+          if (q.has('no058')) throw err('PGRST202', 'not found', 404);
+          if (name === 'admin_server_status') return ok(srvStatus());
+          if (name === 'admin_backup_list') return ok({ v: 1, at: new Date().toISOString(), items: Object.keys(bkTables()).map(k => ({ key: k, rows: bkTables()[k].length, page: 2 })) });
+          const t = bkTables()[a.p_key];
+          if (!t) throw bad('백업할 수 없는 표예요.');
+          const off = Number(a.p_offset) || 0, rows = t.slice(off, off + 2);
+          return ok({ key: a.p_key, rows: clone(rows), next: rows.length < 2 ? null : off + 2 });
+        }
         if (/^admin_news_/.test(name)) {
           if (q.has('no045')) throw err('PGRST202', 'not found', 404);
           if (name === 'admin_news_list') return ok(newsOut());
