@@ -9,7 +9,7 @@
     { key: 'people', name: '회원', items: [['accounts', '계정'], ['community', '공동체'], ['privacy', '개인정보']] },
     { key: 'talk', name: '소통', items: [['feedback', '의견함'], ['inquiry', '문의함'], ['cheers', '응원 글'], ['notice', '공지'], ['news', '소식']] },
     { key: 'nums', name: '숫자', items: [['usage', '이용 통계'], ['sums', '합계']] },
-    { key: 'admin', name: '관리', items: [['features', '기능'], ['words', '나쁜 말'], ['errors', '앱 오류'], ['storage', '서버 상태'], ['log', '운영 기록']] }
+    { key: 'admin', name: '관리', items: [['features', '스위치와 기능'], ['words', '나쁜 말'], ['errors', '앱 오류'], ['storage', '서버 상태'], ['log', '운영 기록']] }
   ];
   const MENU = GROUPS.flatMap(g => g.items);
   // 휴대폰 아래 메뉴: 앞 네 묶음 + 더 보기(숫자·관리·내 계정)
