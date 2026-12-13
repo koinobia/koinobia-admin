@@ -270,7 +270,7 @@
       const go = el('button', { class: 'btn small ghost', type: 'button', disabled: busy, onclick: run }, busy ? '점검 중…' : res ? '다시 점검하기' : '점검하기');
       const kids = [go];
       if (res) {
-        kids.push(el('dl', { class: 'ap-info' }, ...res.flatMap(r => [el('dt', null, r.num + ' · ' + r.use),
+        kids.push(el('dl', { class: 'ap-info' }, ...res.flatMap(r => [el('dt', null, r.num + ', ' + r.use),
           el('dd', null, r.state === 'ok' ? STATE.ok : el('span', { class: 'ch-todo' + (r.state === 'missing' ? '' : ' warn') }, STATE[r.state]))])));
         const miss = res.filter(r => r.state === 'missing').map(r => r.num);
         if (miss.length) kids.push(el('p', { class: 'hint' }, '없는 번호(' + miss.join(', ') + ')는 pray-for 저장소 supabase 폴더의 같은 번호 파일을 Supabase 콘솔 SQL Editor에서 실행하면 돼요.'));

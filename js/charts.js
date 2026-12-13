@@ -168,7 +168,7 @@
     const period = o.period || (c.from ? c.from + ' ~ ' + c.to + ' (한국 시간)' : '');
     const head = o.table.head.map(h => h || ' ');
     Csv.download(['koinobia', 'usage', o.file || 'chart', { '전체': 'all', 코이데: 'koide', 디다코: 'didako', 텔리오: 'telio' }[c.app || '전체'], (c.from || '').replace(/-/g, ''), (c.to || '').replace(/-/g, '')].filter(Boolean).join('-'),
-      ['코이노비아 이용 통계 · 운영용(밖으로 내보내지 마세요)', '표: ' + name, '앱: ' + (c.app || '전체'), '기간: ' + period, '내보낸 날: ' + (c.today || ''), '지표 정의 판: ' + (c.ver || 'm1')],
+      ['코이노비아 이용 통계, 운영용(밖으로 내보내지 마세요)', '표: ' + name, '앱: ' + (c.app || '전체'), '기간: ' + period, '내보낸 날: ' + (c.today || ''), '지표 정의 판: ' + (c.ver || 'm1')],
       head, o.table.rows.map(r => r.map(x => x == null ? mk() : x)));
   }
   // 범례(색과 이름을 함께): ['f1'~'f5'|'fo' 채움, 's1'~ 선, 'hollow' 진행 중 점, 'lost' 이탈, 'mask' 가림, 'empty' 기록 없음, 'ramp' 진하기 단계, 'box' 상자, 'med' 중앙값, 'avg' 평균, 'bar'=f1]
@@ -354,7 +354,7 @@
         x += w;
         if (v > 0) parts.push(names[j] + ' ' + Math.round(v / sum * 100) + '%');
       });
-      g.append(txt(0, y + 46, parts.join(' · '), 'gr-txt'));
+      g.append(txt(0, y + 46, parts.join(', '), 'gr-txt'));
     });
     return g;
   }
@@ -487,7 +487,7 @@
     parts.forEach((p, i) => {
       const y = 22 + i * 34;
       if (p.v == null) { if (masking) g.append(svg('rect', { class: 'gr-hmask', x: 168, y, width: 12, height: 12 }), txt(188, y + 10, p.label, 'gr-lab'), txt(188, y + 25, MASK + '이라 가렸어요', 'gr-txt')); else g.append(txt(188, y + 10, p.label, 'gr-lab'), txt(188, y + 25, '—', 'gr-txt')); }
-      else g.append(svg('rect', { class: 'gr-f' + (p.cls || String(i + 1)), x: 168, y, width: 12, height: 12, rx: 2 }), txt(188, y + 10, p.label, 'gr-lab'), txt(188, y + 25, fmtN(p.v) + unit + ' · ' + Math.round(p.v / S * 100) + '%', 'gr-val'));
+      else g.append(svg('rect', { class: 'gr-f' + (p.cls || String(i + 1)), x: 168, y, width: 12, height: 12, rx: 2 }), txt(188, y + 10, p.label, 'gr-lab'), txt(188, y + 25, fmtN(p.v) + unit + ', ' + Math.round(p.v / S * 100) + '%', 'gr-val'));
     });
     return g;
   }
@@ -527,7 +527,7 @@
       g.append(svg('rect', { class: 'gr-box gr-f1 gr-s1', x: X(r.p25), y: y + 20, width: Math.max(2, X(r.p75) - X(r.p25)), height: 18, rx: 3 }),
         svg('line', { class: 'gr-med', x1: X(r.med), y1: y + 17, x2: X(r.med), y2: y + 41 }));
       if (r.avg != null) g.append(svg('circle', { class: 'gr-dot gr-f1', cx: X(r.avg), cy: y + 29, r: 4.5 }));
-      g.append(txt(L, y + 52, '중앙값 ' + fmt(r.med) + ' · 25~75% ' + fmt(r.p25) + '~' + fmt(r.p75) + (r.avg != null ? ' · 평균 ' + fmt(r.avg) : ''), 'gr-txt'));
+      g.append(txt(L, y + 52, '중앙값 ' + fmt(r.med) + ', 25~75% ' + fmt(r.p25) + '~' + fmt(r.p75) + (r.avg != null ? ', 평균 ' + fmt(r.avg) : ''), 'gr-txt'));
     });
     return g;
   }
@@ -594,7 +594,7 @@
       g.append(txt(end + 6, y + 27, fmtN(v) + '명', 'gr-val'));
       const a = pick(s.from_prev, 'r'), b = pick(s.from_first, 'r');
       if (i > 0) {
-        g.append(txt(0, y + 46, '앞 단계에서 ' + (a == null ? mk() : '-' + pct(1 - a) + ' 이탈') + ' · 첫 단계 대비 ' + (b == null ? mk() : pct(b)), a != null && a < .5 ? 'gr-warn' : 'gr-txt'));
+        g.append(txt(0, y + 46, '앞 단계에서 ' + (a == null ? mk() : '-' + pct(1 - a) + ' 이탈') + ', 첫 단계 대비 ' + (b == null ? mk() : pct(b)), a != null && a < .5 ? 'gr-warn' : 'gr-txt'));
       }
       prevV = v;
     });
