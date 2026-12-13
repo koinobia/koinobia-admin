@@ -127,11 +127,11 @@
     } else if (cur === 'accounts') {
       let d;
       try {
-        const r = await Promise.all([api.accountSummary(), api.accountList('', 30, 0), api.churchList()]);
+        const r = await Promise.all([api.accountSummary(), api.accountList({ limit: Views.accounts.pageSize(), sort: Views.accounts.sortPref() }), api.churchList()]);
         d = { summary: r[0], list: r[1], churches: r[2] };
       } catch (e) {
         if (e.code === 'login' || e.code === 'forbidden') return my === S.seq && fail(e);
-        d = { error: e.code === 'sql' ? '서버 SQL 051이 아직 없어요. docs/setup.md의 안내대로 051_admin_accounts.sql을 넣으면 계정을 볼 수 있어요.' : (e.message || '불러오지 못했어요.') };
+        d = { error: e.code === 'sql' ? '서버 SQL 053이 아직 없어요. pray-for docs/setup.md의 안내대로 053_admin_accounts_full.sql까지 넣으면 계정을 볼 수 있어요.' : (e.message || '불러오지 못했어요.') };
       }
       if (my !== S.seq) return;
       body = Views.accounts.render(d);

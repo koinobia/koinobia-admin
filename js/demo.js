@@ -65,17 +65,23 @@
     const c = mk('c-demo-' + (churches.length + 1), name, kind, '열림', [{ code, status: '열림' }], { members: 0, depts: 1, households: 0, linked: 0, admins: 0 }, false, false, '시범');
     churches.push(c); return c;
   };
-  // 계정(051). 이메일은 서버가 가려서 주는 모양(앞 두 글자와 도메인). 이름·닉네임은 오지 않는다. 교회 id는 위 교회 목록과 같다
+  // 계정(051·053). 이메일 전체(지어낸 example.com 주소)와 로그인 방법 전부·이메일 확인. 이름·닉네임은 오지 않는다. 교회 id는 위 교회 목록과 같다.
+  // 데모의 내 계정은 a1(운영자). ?demo=many는 계정을 70개로 늘려 쪽 넘기기를 본다
   const dayAgo = n => new Date(Date.now() - n * 864e5).toISOString();
-  const am = (uid, email, provider, created, seen, apps, sync, churchId, cm, appAdmin, roles) => ({ uid, email, provider, created_at: created, last_sign_in_at: seen, last_seen: seen, apps, sync, church: churchId, community: cm, app_admin: !!appAdmin, roles: roles || [] });
+  const am = (uid, email, providers, created, seen, apps, sync, churchId, cm, appAdmin, roles, conf) => ({ uid, email, provider: providers[0], providers, email_confirmed: conf !== false,
+    created_at: created, last_sign_in_at: seen, last_seen: seen, apps, sync, church: churchId, community: cm, app_admin: !!appAdmin, roles: roles || [] });
   const accts = mode === 'empty' ? [] : [
-    am('a1000000-0000-4000-8000-000000000001', 'ho***@example.com', 'kakao', dayAgo(120), dayAgo(0), ['koide', 'didako'], { koide: true, didako: true }, 'c1', { koide: 1, didako: 1 }, true, [{ app: 'koide', admin_id: 'r1', scope: '전체', church_id: 'c1' }, { app: 'didako', admin_id: 'r2', scope: '전체', church_id: 'c1' }]),
-    am('a2000000-0000-4000-8000-000000000002', 'mi***@example.com', 'google', dayAgo(40), dayAgo(1), ['didako'], { koide: false, didako: true }, 'c1', { koide: 0, didako: 1 }, false, []),
-    am('a3000000-0000-4000-8000-000000000003', 'ki***@example.com', 'google', dayAgo(20), dayAgo(9), ['koide'], { koide: true, didako: false }, 'c2', { koide: 1, didako: 0 }, false, [{ app: 'koide', admin_id: 'r3', scope: '부서', church_id: 'c2' }]),
-    am('a4000000-0000-4000-8000-000000000004', 'so***@example.com', 'kakao', dayAgo(6), dayAgo(3), ['koide', 'didako'], { koide: false, didako: false }, null, { koide: 0, didako: 0 }, false, []),
-    am('a5000000-0000-4000-8000-000000000005', 'ja***@example.com', 'apple', dayAgo(2), null, [], { koide: false, didako: false }, null, { koide: 0, didako: 0 }, false, []),
-    am('a6000000-0000-4000-8000-000000000006', '<b>***@example.com', 'google', dayAgo(1), dayAgo(0), ['koide'], { koide: false, didako: false }, null, { koide: 0, didako: 0 }, false, [])
-  ];
+    am('a1000000-0000-4000-8000-000000000001', 'hope.admin@example.com', ['kakao'], dayAgo(120), dayAgo(0), ['koide', 'didako'], { koide: true, didako: true }, 'c1', { koide: 1, didako: 1 }, true, [{ app: 'koide', admin_id: 'r1', scope: '전체', church_id: 'c1' }, { app: 'didako', admin_id: 'r2', scope: '전체', church_id: 'c1' }]),
+    am('a2000000-0000-4000-8000-000000000002', 'minji.kim@example.com', ['google', 'apple'], dayAgo(40), dayAgo(1), ['didako'], { koide: false, didako: true }, 'c1', { koide: 0, didako: 1 }, false, []),
+    am('a3000000-0000-4000-8000-000000000003', 'kihoon.lee@example.com', ['google'], dayAgo(20), dayAgo(9), ['koide'], { koide: true, didako: false }, 'c2', { koide: 1, didako: 0 }, false, [{ app: 'koide', admin_id: 'r3', scope: '부서', church_id: 'c2' }]),
+    am('a4000000-0000-4000-8000-000000000004', 'sora.park@example.com', ['kakao'], dayAgo(6), dayAgo(3), ['koide', 'didako'], { koide: false, didako: false }, null, { koide: 0, didako: 0 }, false, [], false),
+    am('a5000000-0000-4000-8000-000000000005', 'jaehyun.choi.long.address.for.layout@example.com', ['apple'], dayAgo(2), null, [], { koide: false, didako: false }, null, { koide: 0, didako: 0 }, false, []),
+    am('a6000000-0000-4000-8000-000000000006', '<b>tag</b>@example.com', ['email'], dayAgo(1), dayAgo(0), ['koide'], { koide: false, didako: false }, null, { koide: 0, didako: 0 }, false, []),
+    am('a7000000-0000-4000-8000-000000000007', '', ['kakao'], dayAgo(0.5), null, [], { koide: false, didako: false }, null, { koide: 0, didako: 0 }, false, [], false)
+  ].concat(mode === 'many' ? Array.from({ length: 63 }, (_, i) => am('b' + String(i).padStart(7, '0') + '-0000-4000-8000-000000000000', 'member' + (i + 1) + '@example.com',
+    [['kakao', 'google', 'apple', 'email'][i % 4]], dayAgo(3 + i * 2), i % 3 ? dayAgo(i % 40) : null, i % 2 ? ['koide'] : ['didako'], { koide: false, didako: i % 5 === 0 },
+    i % 4 ? null : 'c1', { koide: 0, didako: i % 6 ? 0 : 1 }, false, [])) : []);
+  const ME = 'a1000000-0000-4000-8000-000000000001';
   const acctOut = a => {
     const o = JSON.parse(JSON.stringify(a));
     const c = churches.find(x => x.id === a.church);
@@ -667,10 +673,36 @@
         if (name === 'admin_account_list') {
           const t = String(a.p_q || '').trim().toLowerCase();
           if (t && t.length < 2) throw bad('두 글자 이상 써 주세요.');
-          const hit = x => !t || x.email.toLowerCase().includes(t) || x.uid === t || (acctOut(x).church && String(acctOut(x).church.name).toLowerCase().includes(t)) || (acctOut(x).apply && String(acctOut(x).apply.name).toLowerCase().includes(t));
-          const all = accts.filter(hit).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
+          const srt = a.p_sort || 'new';
+          if (!['new', 'old', 'seen', 'email'].includes(srt)) throw bad('정렬 값이 올바르지 않아요.');
+          const isAdm = x => x.roles.some(r => r.scope === '전체');
+          const hit = x => (!t || x.email.toLowerCase().includes(t) || x.uid === t || (acctOut(x).church && String(acctOut(x).church.name).toLowerCase().includes(t)) || (acctOut(x).apply && String(acctOut(x).apply.name).toLowerCase().includes(t)))
+            && (!a.p_app || x.apps.includes(a.p_app)) && (!a.p_provider || x.providers.includes(a.p_provider))
+            && (!a.p_church || (a.p_church === 'in') === !!x.church)
+            && (!a.p_role || (a.p_role === 'app_admin' ? x.app_admin : a.p_role === 'church_admin' ? isAdm(x) : !x.app_admin && !isAdm(x)));
+          const tm = v => (v ? new Date(v).getTime() : -Infinity);
+          const cmp = { new: (x, y) => tm(y.created_at) - tm(x.created_at), old: (x, y) => tm(x.created_at) - tm(y.created_at),
+            seen: (x, y) => tm(y.last_seen) - tm(x.last_seen) || 0, email: (x, y) => x.email.toLowerCase().localeCompare(y.email.toLowerCase()) };
+          const all = accts.filter(hit).sort((x, y) => cmp[srt](x, y) || x.uid.localeCompare(y.uid));
           const lim = Math.min(100, Math.max(1, Number(a.p_limit) || 30)), off = Math.max(0, Number(a.p_offset) || 0);
           return ok({ total: all.length, items: all.slice(off, off + lim).map(acctOut) });
+        }
+        if (name === 'admin_account_delete_check' || name === 'admin_account_delete') {
+          const ac = accts.find(x => x.uid === a.p_uid);
+          if (!ac) throw bad('계정을 찾지 못했어요.');
+          const msg = ac.uid === ME ? '내 계정은 여기서 지울 수 없어요.' : ac.app_admin ? '운영자 계정은 지울 수 없어요.'
+            : ac.roles.some(r => r.app === 'koide') ? '코이데 교회 관리자예요. 먼저 관리자에서 해제한 뒤 지워 주세요.' : '';
+          if (name === 'admin_account_delete_check') {
+            if (msg) return ok({ ok: false, msg });
+            const c = churches.find(x => x.id === ac.church);
+            return ok({ ok: true, email: ac.email, will: { communities: ac.community.koide + ac.community.didako, leaderOf: ac.community.didako ? 1 : 0, church: c ? c.name : null,
+              noteVault: ac.sync.koide, didakoVault: ac.sync.didako, didakoAdmin: ac.roles.some(r => r.app === 'didako') } });
+          }
+          const want = ac.email ? ac.email.trim().toLowerCase() : '삭제';
+          if (String(a.p_confirm || '').trim().toLowerCase() !== want) throw bad('확인 글이 맞지 않아요.');
+          if (msg) throw bad(msg);
+          accts.splice(accts.indexOf(ac), 1);
+          putLog('account_delete', 'provider=' + ac.provider); return ok({ ok: true });
         }
         if (name === 'admin_church_admin_set') {
           if (!['koide', 'didako'].includes(a.p_app)) throw bad('코이데나 디다코 중에서 골라 주세요.');
