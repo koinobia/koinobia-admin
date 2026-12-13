@@ -127,7 +127,7 @@
     } else if (k.key === 'pray_rate') {
       const den = dnum(k.cur && k.cur.den), num = dnum(k.cur && k.cur.num);
       if (!den) { value = '—'; sub = '코이데 기록이 아직 안 들어와요'; dl = null; }
-      else sub = num + '/' + den + ' · 코이데 활동한 사람 중';
+      else sub = num + '/' + den + ', 코이데 활동한 사람 중';
     } else if (k.key === 'ret28') {
       const den = dnum(k.cur && k.cur.den);
       if (den != null && den < 5) sub = '표본이 적어요(' + den + '명)';
@@ -151,7 +151,7 @@
     out.append(el('div', { class: 'gr-kpis' }, ...ks.map(k => kpiTile(k, d))));
     const core = ks.find(k => k.key === 'core');
     if (core && (core.areas || []).length) {
-      const areas = core.areas, nm = a => appName(a.app) + ' · ' + (AREA_NAME[a.area] || a.area);
+      const areas = core.areas, nm = a => appName(a.app) + ', ' + (AREA_NAME[a.area] || a.area);
       const box = el('div', null);
       box.append(C.figure({ csv: '핵심 행동 영역별', file: 'kpi-areas', period: '최근 ' + d.days + '일(어제까지)',
         svg: C.barsH(areas.map(a => ({ label: nm(a), v: dnum(a.cur) })), { compact: true, unit: '명', label: '영역별 핵심 행동을 한 사람 가로 막대 그래프. 영역 ' + areas.length + '개' }),
@@ -196,7 +196,7 @@
       ([d, act, al]) => {
         const out = el('div', { class: 'us-sum' });
         const cf = d.cur || {}, pf = d.prev || {}, appLabel = S.app ? appName(S.app) : '전체 앱';
-        const head = appLabel + ' · ' + shortDate(cf.from) + '~' + shortDate(cf.to) + ' (비교: ' + shortDate(pf.from) + '~' + shortDate(pf.to) + ')';
+        const head = appLabel + ', ' + shortDate(cf.from) + '~' + shortDate(cf.to) + ' (비교: ' + shortDate(pf.from) + '~' + shortDate(pf.to) + ')';
         out.append(el('p', { class: 'us-sum-head' }, head));
         const tiles = (d.kpis || []).map(k => kpiTile(k, d));
         if (!tiles.length) return nothing('이 기간에는 기록이 없어요.');
@@ -204,7 +204,7 @@
         const lines = ['코이노비아 이용 통계 요약', head, ''];
         tiles.forEach(t => {
           const l = t.querySelector('.gr-kpi-l'), v = t.querySelector('.gr-kpi-v'), dl = t.querySelector('.gr-delta'), sb = t.querySelector('.gr-kpi-s');
-          lines.push('- ' + (l ? l.textContent : '') + ': ' + (v ? v.textContent : '') + (dl && dl.textContent ? ' (' + dl.textContent + ')' : '') + (sb && sb.textContent ? ' · ' + sb.textContent : ''));
+          lines.push('- ' + (l ? l.textContent : '') + ': ' + (v ? v.textContent : '') + (dl && dl.textContent ? ' (' + dl.textContent + ')' : '') + (sb && sb.textContent ? ', ' + sb.textContent : ''));
         });
         const sr = act && act.series || [];
         const vals = sr.map(x => C.pick(x.active, 'n')), seen = vals.filter(v => v != null);
@@ -217,7 +217,7 @@
         out.append(el('p', { class: 'us-sum-sub' }, '이상 신호'));
         if (warns.length) { out.append(el('ul', { class: 'us-sum-list' }, ...warns.map(i => el('li', null, ALERT_TEXT(i))))); lines.push('', '이상 신호:'); warns.forEach(i => lines.push('- ' + ALERT_TEXT(i))); }
         else { out.append(note(al ? '이상한 점이 보이지 않아요.' : '이상 신호는 서버 040을 넣으면 보여요.')); if (al) lines.push('', '이상 신호: 없음'); }
-        out.append(note('보는 날 ' + shortDate(r.to) + ' · 앱 전체 합계(사람·교회 단위 없음)'));
+        out.append(note('보는 날 ' + shortDate(r.to) + ', 앱 전체 합계(사람·교회 단위 없음)'));
         lines.push('', '앱 전체 합계이고 사람·교회 단위는 없어요.');
         text = lines.join('\n');
         return out;
@@ -333,7 +333,7 @@
     const isChurch = i => i.app === 'koide' && /^church\./.test(i.ev);
     const rows = (items, key) => items.map(i => {
       const v = key === 'reach' ? C.pick(i.reach, 'r') : C.pick(i.users, 'n'), u = C.pick(i.users, 'n');
-      return { label: i.label, v, text: v == null ? null : key === 'reach' ? C.pct(v) + ' · ' + C.fmtN(u) + '명' : C.fmtN(v) + '명' };
+      return { label: i.label, v, text: v == null ? null : key === 'reach' ? C.pct(v) + ', ' + C.fmtN(u) + '명' : C.fmtN(v) + '명' };
     });
     const tbl = items => ({ head: ['기능', '종류', '사람 수', '전체 중', '사건 수'], rows: items.map(i => [i.label, { screen: '화면', action: '행동', error: '오류' }[i.kind] || i.kind, C.pick(i.users, 'n') == null ? null : C.fmtN(C.pick(i.users, 'n')), C.pick(i.reach, 'r') == null ? null : C.pct(C.pick(i.reach, 'r')), C.pick(i.events, 'n') == null ? null : C.fmtN(C.pick(i.events, 'n'))]) });
     // 0명인 기능은 줄에서 뺀다(안 쓴 기능은 '아무도 안 쓴 기능' 카드에 있다). 가려진 값(null)은 0이 아니라 남긴다. 많이 쓴 기능 순(기능 비교라 괜찮다)
@@ -536,8 +536,8 @@
         const ppl = x => dnum(x.people);
         const rows = items.map(x => {
           const v = m.get(x);
-          return { label: name(x.k), v, text: v == null ? null : m.fmt(v) + (ppl(x) != null ? ' · ' + ppl(x) + '명' : '') + (x.thin ? ' · 판단하기 일러요' : ''),
-            tip: [name(x.k) + (x.thin ? ' (표본 적음)' : ''), m.label + ' ' + (v == null ? C.mk() : m.fmt(v)), '사람 ' + (ppl(x) == null ? C.mk() : ppl(x) + '명') + ' · 사람-주 ' + (dnum(x.ret && x.ret.den) == null ? C.mk() : dnum(x.ret.den))].concat(x.thin ? [THIN_NOTE] : []) };
+          return { label: name(x.k), v, text: v == null ? null : m.fmt(v) + (ppl(x) != null ? ', ' + ppl(x) + '명' : '') + (x.thin ? ', 판단하기 일러요' : ''),
+            tip: [name(x.k) + (x.thin ? ' (표본 적음)' : ''), m.label + ' ' + (v == null ? C.mk() : m.fmt(v)), '사람 ' + (ppl(x) == null ? C.mk() : ppl(x) + '명') + ', 사람-주 ' + (dnum(x.ret && x.ret.den) == null ? C.mk() : dnum(x.ret.den))].concat(x.thin ? [THIN_NOTE] : []) };
         });
         const ref = m.get(d.all), out = el('div', null), period = d.from + ' ~ ' + d.to + ' (한국 시간, 주 단위)';
         out.append(C.figure({ csv: '묶음 비교(' + byName + ')', file: 'segments-' + S.seg + '-' + S.segm, period,
@@ -595,7 +595,7 @@
           if (!bs.length) return nothing('이 기간에는 기록이 없어요.');
           const name = b => b.to == null ? b.from + '일 이상' : b.from === b.to ? b.from + '일' : b.from + '~' + b.to + '일';
           const cols = bs.map(b => ({ label: name(b).replace('일', ''), full: name(b), v: C.pick(b.users, 'n') })), seen = cols.filter(c => c.v != null).length;
-          const out = el('div', null, note('이 기간 활동한 사람: ' + (C.pick(d.active, 'n') == null ? C.mk() : C.fmtN(d.active.n) + '명') + ' · 최근 ' + d.days + '일'));
+          const out = el('div', null, note('이 기간 활동한 사람: ' + (C.pick(d.active, 'n') == null ? C.mk() : C.fmtN(d.active.n) + '명') + ', 최근 ' + d.days + '일'));
           if (!seen) out.append(note('모두 ' + MASK_NOTE()));
           out.append(C.figure({ csv: '한 달에 며칠 오나', file: 'frequency', period: '최근 ' + d.days + '일',
             svg: C.barsV(cols, { unit: '명', label: '사용 빈도 막대 그래프. 구간 ' + bs.length + '개, 가려진 구간 ' + (bs.length - seen) + '개' }),
@@ -654,7 +654,7 @@
         }));
         items.forEach(i => {
           if (!okOf(i)) return;
-          out.append(el('p', { class: 'label us-sub' }, nm(i) + ' · 머문 시간 구간별 횟수'));
+          out.append(el('p', { class: 'label us-sub' }, nm(i) + ', 머문 시간 구간별 횟수'));
           const bs = i.buckets || [], cols = bs.map(b => ({ label: b.label, full: b.label, v: C.pick(b.events, 'n') }));
           out.append(C.figure({ csv: i.label + ' 머문 시간 구간별 횟수', file: 'duration-hist',
             svg: C.barsV(cols, { h: 110, unit: '번', label: i.label + ' 머문 시간 구간별 횟수 히스토그램' }),

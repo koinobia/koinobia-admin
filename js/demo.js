@@ -475,7 +475,7 @@
       };
       const items = [];
       if (mode !== 'empty') {
-        const cores = [['_core', '', '핵심 행동', null], ['_core:koide:note', 'koide', '핵심 행동 · 코이데 노트', 'note'], ['_core:koide:church', 'koide', '핵심 행동 · 코이데 교회', 'church'], ['_core:koide:community', 'koide', '핵심 행동 · 코이데 공동체', 'community'], ['_core:didako:note', 'didako', '핵심 행동 · 디다코 노트', 'note']];
+        const cores = [['_core', '', '핵심 행동', null], ['_core:koide:note', 'koide', '핵심 행동, 코이데 노트', 'note'], ['_core:koide:church', 'koide', '핵심 행동, 코이데 교회', 'church'], ['_core:koide:community', 'koide', '핵심 행동, 코이데 공동체', 'community'], ['_core:didako:note', 'didako', '핵심 행동, 디다코 노트', 'note']];
         cores.filter(c => c[0] === '_core' || !app || c[1] === app).forEach(c => items.push(fr(c[1] || (app || null), c[0], c[2], 'core', c[3], null, 'fc' + c[0])));
         EV.filter(e => e[3] !== 'error' && (!app || e[0] === app)).forEach(e => items.push(fr(e[0], e[1], e[2], e[3], e[1].split('.')[0], null, 'fr' + e[0] + e[1])));
         // 화면 글자 확인용: HTML이 든 이름과 =로 시작하는 이름(글자로만 보여야 하고 CSV에는 '가 붙어야 한다)

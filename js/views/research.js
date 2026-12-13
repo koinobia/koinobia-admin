@@ -109,7 +109,7 @@
     }
     function metaLines(d) {
       const m = d.meta || {};
-      const L = ['코이노비아 이용 통계 · 연구용(앱 전체 합계, 가림 없음)', '표: ' + (m.table || R.table), '앱: ' + (m.app ? APP_NAME[m.app] || m.app : '전체'), '기간: ' + (m.from || '') + ' ~ ' + (m.to || '') + ' (한국 시간)'];
+      const L = ['코이노비아 이용 통계, 연구용(앱 전체 합계, 가림 없음)', '표: ' + (m.table || R.table), '앱: ' + (m.app ? APP_NAME[m.app] || m.app : '전체'), '기간: ' + (m.from || '') + ' ~ ' + (m.to || '') + ' (한국 시간)'];
       if (m.grain) L.push('묶는 단위: ' + { day: '하루', week: '한 주', month: '한 달' }[m.grain]);
       L.push('내보낸 날: ' + (m.exported_on || today()), '지표 정의 판: ' + (m.version || ''), '주의: ' + (m.note || '사람·교회 단위 값 없음. 작은 숫자(0~4)도 그대로 들어 있습니다'));
       Object.keys(m).filter(k => !['version', 'table', 'app', 'from', 'to', 'grain', 'exported_on', 'note'].includes(k)).forEach(k => L.push(k + ': ' + fmtCell(m[k])));
@@ -120,7 +120,7 @@
       const cols = d.columns || [], rows = d.rows || [], m = d.meta || {};
       const num = cols.map((c, i) => ['people', 'count', 'number', 'ratio'].includes(c.type) ? i : -1).filter(i => i >= 0);
       const parts = [];
-      parts.push(el('p', { class: 'hint' }, '실제 기간 ' + (m.from || '') + ' ~ ' + (m.to || '') + (m.grain ? ' · 단위 ' + { day: '하루', week: '한 주', month: '한 달' }[m.grain] : '') + ' · 지표 정의 판 ' + (m.version || '') + ' · 전체 ' + rows.length + '줄'));
+      parts.push(el('p', { class: 'hint' }, '실제 기간 ' + (m.from || '') + ' ~ ' + (m.to || '') + (m.grain ? ', 단위 ' + { day: '하루', week: '한 주', month: '한 달' }[m.grain] : '') + ', 지표 정의 판 ' + (m.version || '') + ', 전체 ' + rows.length + '줄'));
       if (!rows.length) parts.push(el('p', { class: 'msg us-empty' }, '이 조건에는 줄이 없어요.'));
       else parts.push(tbl(cols.map(c => c.label), rows.slice(0, 10).map(r => r.map(fmtCell)), num),
         rows.length > 10 ? el('p', { class: 'hint' }, '미리보기는 처음 10줄이에요. CSV에는 전체가 들어 있어요.') : null);
@@ -153,7 +153,7 @@
   function codebookCard(bk) {
     const list = el('div', null), count = el('p', { class: 'hint' });
     const events = bk.events || [];
-    const coreText = e => e.core ? (AREA[e.core.area] || e.core.area) + ' · ' + roleName(e.core.role) : '';
+    const coreText = e => e.core ? (AREA[e.core.area] || e.core.area) + ', ' + roleName(e.core.role) : '';
     function pass(e) {
       if (R.fApp && e.app !== R.fApp) return false;
       if (R.fKind && e.kind !== R.fKind) return false;
@@ -180,7 +180,7 @@
     const search = el('input', { class: 'field', type: 'search', 'aria-label': '이름 찾기', placeholder: '이름·코드 찾기', value: R.q, oninput: () => { R.q = search.value; draw(); } });
     const csv = el('button', { class: 'btn small ghost', type: 'button', onclick: () => {
       Csv.download('koinobia-codebook-' + String(today()).replace(/-/g, ''),
-        ['코이노비아 이용 통계 · 코드북(연구용, 전체 이름)', '지표 정의 판: ' + (bk.version || ''), '내보낸 날: ' + today(),
+        ['코이노비아 이용 통계, 코드북(연구용, 전체 이름)', '지표 정의 판: ' + (bk.version || ''), '내보낸 날: ' + today(),
           '주의: 처음·마지막으로 본 날은 서버에 처음·마지막으로 들어온 날이고, 앱이 보내기 시작한 날이 아닙니다. precision이 month이면 그 달의 1일로 적은 값입니다.',
           '열 core_area·core_role·core_role_label = 핵심 행동 표의 영역·역할(키와 한글 이름, 핵심 행동이 아니면 비움). n_unit = 사건의 숫자(n) 뜻(sec은 초).'],
         ['app', 'ev', 'label', 'kind', 'n_unit', 'core_area', 'core_role', 'core_role_label', 'trigger_note', 'first_seen', 'first_precision', 'last_seen', 'last_precision', 'seen_days'],
@@ -200,7 +200,7 @@
     const ms = bk.metrics || [], core = bk.core || [];
     const csv = el('button', { class: 'btn small ghost', type: 'button', onclick: () => {
       Csv.download('koinobia-metrics-' + String(bk.version || 'm').replace(/[^A-Za-z0-9_-]/g, '') + '-' + String(today()).replace(/-/g, ''),
-        ['코이노비아 이용 통계 · 지표 정의(연구용)', '지표 정의 판: ' + (bk.version || ''), '내보낸 날: ' + today(), '논문에는 지표 이름과 판 번호를 같이 적으세요.'],
+        ['코이노비아 이용 통계, 지표 정의(연구용)', '지표 정의 판: ' + (bk.version || ''), '내보낸 날: ' + today(), '논문에는 지표 이름과 판 번호를 같이 적으세요.'],
         ['key', 'ver', 'name', 'def', 'since'], ms.map(m => [m.key, m.ver, m.name, m.def, m.since]));
     } }, '지표 정의 CSV 내려받기');
     return shell('지표 정의',
@@ -255,7 +255,7 @@
             const t = L.note.trim();
             if (!/^\d{4}-\d{2}-\d{2}$/.test(L.day) || L.day > today()) { msg.textContent = '날짜는 오늘까지 고를 수 있어요.'; return; }
             if (t.length < 1 || t.length > 200) { msg.textContent = '내용은 1~200자로 적어 주세요.'; return; }
-            drawForm(L.day + ' · ' + (L.app ? APP_NAME[L.app] : '앱 전체') + (L.ev ? ' · ' + L.ev : '') + ' · ' + LOG_KIND[L.kind] + ' · ' + t);
+            drawForm(L.day + ', ' + (L.app ? APP_NAME[L.app] : '앱 전체') + (L.ev ? ', ' + L.ev : '') + ', ' + LOG_KIND[L.kind] + ', ' + t);
           } }, '기록 더하기'))));
     }
     drawList(); drawForm();
