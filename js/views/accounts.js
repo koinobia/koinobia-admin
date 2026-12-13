@@ -204,6 +204,50 @@
     return box;
   }
 
+  // 운영자(앱 관리자) 칸: 넣기와 빼기 모두 그 계정의 이메일 전체를 다시 써야 [넣기]·[빼기]가 켜진다(서버 054도 같은 것을 본다)
+  function operatorBox(acct, onDone) {
+    const box = el('div', { class: 'ac-roles' });
+    const err = el('p', { class: 'aa-err', role: 'alert', hidden: true });
+    const showErr = m => { err.textContent = m || ''; err.hidden = !m; };
+    const on = !!acct.app_admin, email = String(acct.email || '');
+    let busy = false;
+    const head = () => UI.withInfo(el('p', { class: 'label' }, '운영자'), [
+      '운영자는 이 사이트에 들어와 모든 교회와 회원을 다룰 수 있어요. 믿을 수 있는 분만 넣어 주세요.',
+      '넣을 때도 뺄 때도 그 계정의 이메일을 다시 써야 해요. 내 계정은 여기서 뺄 수 없고, 운영자는 한 명 이상 남아야 해요.']);
+    function idle() {
+      showErr('');
+      box.replaceChildren(head(),
+        el('p', { class: 'hint' }, on ? '이 계정은 운영자예요.' : '운영자가 아니에요.'),
+        el('div', { class: 'actions' }, el('button', { class: 'btn small ghost' + (on ? ' warn' : ''), type: 'button', onclick: ask,
+          disabled: !on && !email }, on ? '운영자에서 빼기' : '운영자로 정하기')),
+        !on && !email ? el('p', { class: 'hint' }, '이메일이 없는 계정은 운영자로 정할 수 없어요.') : null, err);
+    }
+    function ask() {
+      const want = email ? email.trim().toLowerCase() : '해제';
+      const inp = el('input', { class: 'field', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: email || '해제', 'aria-label': '확인 글' });
+      const go = el('button', { class: 'btn small' + (on ? ' warn' : ''), type: 'button', disabled: true, onclick: run }, on ? '빼기' : '넣기');
+      inp.addEventListener('input', () => { go.disabled = inp.value.trim().toLowerCase() !== want; });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !go.disabled) run(); });
+      async function run() {
+        if (busy || go.disabled) return;
+        busy = true; showErr(''); box.querySelectorAll('button, input').forEach(b => { b.disabled = true; });
+        try {
+          if (on) await api.appAdminUnset(acct.uid, inp.value.trim()); else await api.appAdminSet(acct.uid, inp.value.trim());
+          busy = false; toast(on ? '운영자에서 뺐어요.' : '운영자로 정했어요.'); await onDone();
+        } catch (e) { busy = false; box.querySelectorAll('button, input').forEach(b => { b.disabled = false; }); go.disabled = inp.value.trim().toLowerCase() !== want; showErr(e.message || '바꾸지 못했어요.'); }
+      }
+      box.replaceChildren(head(),
+        el('p', { class: 'msg' }, on ? '이 계정을 운영자에서 뺄까요? 빼면 이 사이트에 들어올 수 없어요.' : '이 계정을 운영자로 정할까요? 정하면 이 사이트에서 모든 교회와 회원을 다룰 수 있어요.'),
+        el('label', { class: 'f' }, email ? '계속하려면 이 계정의 이메일을 그대로 써 주세요' : '계속하려면 "해제"라고 써 주세요'),
+        email ? el('p', { class: 'ac-mono' }, email) : null,
+        inp, err,
+        el('div', { class: 'actions' }, go, el('button', { class: 'btn small ghost', type: 'button', onclick: idle }, '취소')));
+      inp.focus();
+    }
+    idle();
+    return box;
+  }
+
   function infoList(a) {
     const syncs = syncOf(a), comm = commOf(a);
     return el('dl', { class: 'ap-info' },
@@ -250,6 +294,7 @@
           roles.length ? null : el('p', { class: 'hint' }, '맡은 교회가 없어요.'),
           panel ? assignPanel(a, ctx.churches, async ok => { if (ok) await refresh(); else { panel = false; draw(); } })
                 : el('div', { class: 'actions' }, el('button', { class: 'btn small ghost', type: 'button', onclick: () => { panel = true; draw(); } }, '교회 관리자로 정하기'))].filter(x => x != null)),
+        operatorBox(a, async () => { await refresh(); ctx.summary(); }),
         deleteBox(a, async () => { ctx.gone(a.uid); close(); })].filter(x => x != null));
     }
     draw();
@@ -294,6 +339,7 @@
       churches,
       replace: f => { const k = st.items.findIndex(x => x.uid === f.uid); if (k >= 0) st.items[k] = f; },
       gone: async () => { await reloadSummary(); await load(true); },
+      summary: () => reloadSummary(),
       onClose: () => redraw()
     };
     const more = a => el('button', { class: 'link', type: 'button', onclick: () => openDetail(a, ctx), 'aria-label': (a.email || '이메일 없는 계정') + ' 자세히' }, '자세히');
@@ -392,7 +438,7 @@
         UI.withInfo(el('h1', null, '계정'), [
           '코이데와 디다코에 가입한 회원이에요. 두 앱이 같은 서버를 써서 한 곳에서 봐요.',
           '운영자만 들어오는 화면이라 이메일이 그대로 보여요. 이름, 기도제목, 노트 글, 연락처는 서버가 주지 않아서 볼 수 없어요.',
-          '줄 끝의 [자세히]에서 계정 번호 복사, 교회 관리자 정하기와 해제, 회원 삭제를 해요.']),
+          '줄 끝의 [자세히]에서 계정 번호 복사, 교회 관리자 정하기와 해제, 운영자 넣고 빼기, 회원 삭제를 해요.']),
         summaryCard(st.summary || {}),
         el('div', { class: 'card ac-tools' },
           form,

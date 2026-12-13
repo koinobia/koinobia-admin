@@ -158,6 +158,9 @@
     // 회원 삭제(053). 확인은 막힘 이유나 지워질 것 요약을 돌려준다. 지우기는 확인 글(그 계정의 이메일 전체, 이메일이 없으면 '삭제')이 맞아야 서버가 지운다
     accountDeleteCheck: uid => rpc('admin_account_delete_check', { p_uid: uid }),
     accountDelete: (uid, confirm) => rpc('admin_account_delete', { p_uid: uid, p_confirm: confirm }),
+    // 운영자(앱 관리자) 넣고 빼기(054). 확인 글은 그 계정의 이메일 전체. 서버가 내 계정 빼기와 마지막 운영자 빼기를 막는다
+    appAdminSet: (uid, confirm) => rpc('admin_app_admin_set', { p_uid: uid, p_confirm: confirm }),
+    appAdminUnset: (uid, confirm) => rpc('admin_app_admin_unset', { p_uid: uid, p_confirm: confirm }),
     churchAdminSet: (app, church, user, name) => rpc('admin_church_admin_set', { p_app: app, p_church: church, p_user: user, p_name: name || '' }),
     churchAdminUnset: (app, adminId) => rpc('admin_church_admin_unset', { p_app: app, p_admin: adminId }),
     settingList: () => rpc('admin_setting_list'),
@@ -226,7 +229,8 @@
         ['045', '소식 글 쓰기', () => rpc('admin_news_list')],
         ['046', '소식: 기존 글 옮기기·개발 노트', async () => { const r = await rpc('admin_news_list'); need(Number(r && r.v) >= 2); }],
         ['051', '계정 목록과 교회 관리자 지정', () => rpc('admin_account_summary')],
-        ['053', '계정 표 보기와 회원 삭제', () => rpc('admin_account_list', { p_q: null, p_limit: 1, p_offset: 0, p_sort: 'email' })]
+        ['053', '계정 표 보기와 회원 삭제', () => rpc('admin_account_list', { p_q: null, p_limit: 1, p_offset: 0, p_sort: 'email' })],
+        ['054', '운영자 넣고 빼기', async () => { try { await rpc('admin_app_admin_set', { p_uid: '00000000-0000-0000-0000-000000000000', p_confirm: '' }); } catch (e) { if (e && e.code === 'sql') throw e; } }]
       ];
       return Promise.all(probes.map(async ([num, use, call]) => {
         try { await call(); return { num, use, state: 'ok' }; }

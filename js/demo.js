@@ -687,6 +687,22 @@
           const lim = Math.min(100, Math.max(1, Number(a.p_limit) || 30)), off = Math.max(0, Number(a.p_offset) || 0);
           return ok({ total: all.length, items: all.slice(off, off + lim).map(acctOut) });
         }
+        if (name === 'admin_app_admin_set' || name === 'admin_app_admin_unset') {
+          const ac = accts.find(x => x.uid === a.p_uid);
+          if (!ac) throw bad('계정을 찾지 못했어요.');
+          const conf = String(a.p_confirm || '').trim().toLowerCase();
+          if (name === 'admin_app_admin_set') {
+            if (!ac.email) throw bad('이메일이 없는 계정은 운영자로 정할 수 없어요.');
+            if (ac.app_admin) throw bad('이미 운영자예요.');
+            if (conf !== ac.email.trim().toLowerCase()) throw bad('확인 글이 맞지 않아요.');
+            ac.app_admin = true; putLog('app_admin_add', ''); return ok({ ok: true });
+          }
+          if (!ac.app_admin) throw bad('운영자가 아니에요.');
+          if (ac.uid === ME) throw bad('내 계정은 여기서 뺄 수 없어요. 다른 운영자에게 부탁해 주세요.');
+          if (accts.filter(x => x.app_admin).length <= 1) throw bad('운영자가 한 명은 있어야 해요.');
+          if (conf !== (ac.email ? ac.email.trim().toLowerCase() : '해제')) throw bad('확인 글이 맞지 않아요.');
+          ac.app_admin = false; putLog('app_admin_remove', ''); return ok({ ok: true });
+        }
         if (name === 'admin_account_delete_check' || name === 'admin_account_delete') {
           const ac = accts.find(x => x.uid === a.p_uid);
           if (!ac) throw bad('계정을 찾지 못했어요.');
