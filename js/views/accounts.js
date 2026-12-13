@@ -18,6 +18,12 @@
   function sortPref() { const s = pref().sort; return SORTS.some(x => x[0] === s) ? s : 'new'; }
   function viewPref() { return pref().view === 'card' ? 'card' : 'table'; }
 
+  const REASONS = [['report', '신고가 쌓임'], ['abuse', '나쁜 말이나 괴롭힘'], ['spam', '광고나 도배'], ['other', '기타']];
+  const DAYS = [1, 3, 7, 30, 90];
+  let susp = null;      // 막힌 계정 지도 uid -> {until, reason}. null이면 서버 SQL 056이 없다(막기 기능을 못 쓴다)
+  let meUid = '';       // 내 계정 번호(내 계정은 막을 수 없다고 미리 알려 주려는 것. 틀려도 서버가 거절한다)
+  function suspMap(r) { const o = {}; ((r && r.items) || []).forEach(i => { o[String(i.uid)] = { until: i.until, reason: i.reason }; }); return o; }
+
   const SEOUL = { timeZone: 'Asia/Seoul' };
   function day(v) {
     const d = new Date(v);
@@ -216,11 +222,11 @@
       '넣을 때도 뺄 때도 그 계정의 이메일을 다시 써야 해요. 내 계정은 여기서 뺄 수 없고, 운영자는 한 명 이상 남아야 해요.']);
     function idle() {
       showErr('');
-      box.replaceChildren(head(),
+      box.replaceChildren(...[head(),
         el('p', { class: 'hint' }, on ? '이 계정은 운영자예요.' : '운영자가 아니에요.'),
         el('div', { class: 'actions' }, el('button', { class: 'btn small ghost' + (on ? ' warn' : ''), type: 'button', onclick: ask,
           disabled: !on && !email }, on ? '운영자에서 빼기' : '운영자로 정하기')),
-        !on && !email ? el('p', { class: 'hint' }, '이메일이 없는 계정은 운영자로 정할 수 없어요.') : null, err);
+        !on && !email ? el('p', { class: 'hint' }, '이메일이 없는 계정은 운영자로 정할 수 없어요.') : null, err].filter(x => x != null));   // null을 그대로 넣으면 "null" 글자가 보인다
     }
     function ask() {
       const want = email ? email.trim().toLowerCase() : '해제';
@@ -243,6 +249,56 @@
         inp, err,
         el('div', { class: 'actions' }, go, el('button', { class: 'btn small ghost', type: 'button', onclick: idle }, '취소')));
       inp.focus();
+    }
+    idle();
+    return box;
+  }
+
+  // 계정 잠시 막기 칸(056): 막혀 있으면 끝나는 때와 이유와 [해제], 아니면 [막기] → 기간·이유 고르기 → [막기]. 운영자·내 계정은 못 막는다
+  function suspendBox(acct, onDone) {
+    const box = el('div', { class: 'ac-roles ac-susp' });
+    const err = el('p', { class: 'aa-err', role: 'alert', hidden: true });
+    const showErr = m => { err.textContent = m || ''; err.hidden = !m; };
+    const title = () => UI.withInfo(el('p', { class: 'label' }, '계정 잠시 막기'),
+      '막는 동안 이 계정은 두 앱에 로그인할 수 없고, 쓰던 기기도 1시간 안에 로그아웃돼요. 기간이 끝나면 저절로 풀려요. 글과 기록은 지우지 않아요.');
+    let busy = false;
+    const lock = on => box.querySelectorAll('button, select').forEach(b => { b.disabled = on; });
+    async function run(job, done) {
+      if (busy) return;
+      busy = true; showErr(''); lock(true);
+      try { await job(); busy = false; toast(done); await onDone(); }
+      catch (e) { busy = false; lock(false); showErr(e.message || '처리하지 못했어요.'); }
+    }
+    if (!susp) { box.replaceChildren(title(), el('p', { class: 'hint' }, '서버 SQL 056을 넣으면 쓸 수 있어요.')); return box; }
+    if (acct.app_admin || (meUid && acct.uid === meUid)) { box.replaceChildren(title(), el('p', { class: 'hint' }, '운영자 계정은 막을 수 없어요.')); return box; }
+    const now = susp[String(acct.uid)];
+    function idle() {
+      showErr('');
+      if (now) {
+        const why = (REASONS.find(r => r[0] === now.reason) || [])[1] || '';
+        box.replaceChildren(title(), el('p', { class: 'msg' }, dayTime(now.until) + '까지 막힘' + (why ? ', ' + why : '')),
+          el('div', { class: 'actions' }, el('button', { class: 'btn small ghost', type: 'button', onclick: askOff }, '해제')), err);
+      } else {
+        box.replaceChildren(title(), el('div', { class: 'actions' }, el('button', { class: 'btn small ghost warn', type: 'button', onclick: form }, '막기')), err);
+      }
+    }
+    function askOff() {
+      showErr('');
+      box.replaceChildren(title(), el('p', { class: 'msg' }, '막기를 해제할까요?'), err,
+        el('div', { class: 'actions' },
+          el('button', { class: 'btn small', type: 'button', onclick: () => run(() => api.accountUnsuspend(acct.uid), '막기를 해제했어요.') }, '해제'),
+          el('button', { class: 'btn small ghost', type: 'button', onclick: idle }, '취소')));
+    }
+    function form() {
+      showErr('');
+      const dsel = el('select', { class: 'field', 'aria-label': '막을 기간' }, ...DAYS.map(n => el('option', { value: String(n) }, n + '일')));
+      dsel.value = '7';
+      const rsel = el('select', { class: 'field', 'aria-label': '막는 이유' }, el('option', { value: '' }, '이유 고르기'), ...REASONS.map(r => el('option', { value: r[0] }, r[1])));
+      const go = el('button', { class: 'btn small warn', type: 'button', disabled: true,
+        onclick: () => run(() => api.accountSuspend(acct.uid, Number(dsel.value), rsel.value), '계정을 막았어요.') }, '막기');
+      rsel.addEventListener('change', () => { go.disabled = !rsel.value; });
+      box.replaceChildren(title(), el('label', { class: 'f' }, '기간'), dsel, el('label', { class: 'f' }, '이유'), rsel, err,
+        el('div', { class: 'actions' }, go, el('button', { class: 'btn small ghost', type: 'button', onclick: idle }, '취소')));
     }
     idle();
     return box;
@@ -295,6 +351,7 @@
           panel ? assignPanel(a, ctx.churches, async ok => { if (ok) await refresh(); else { panel = false; draw(); } })
                 : el('div', { class: 'actions' }, el('button', { class: 'btn small ghost', type: 'button', onclick: () => { panel = true; draw(); } }, '교회 관리자로 정하기'))].filter(x => x != null)),
         operatorBox(a, async () => { await refresh(); ctx.summary(); }),
+        suspendBox(a, async () => { await ctx.suspReload(); await refresh(); }),
         deleteBox(a, async () => { ctx.gone(a.uid); close(); })].filter(x => x != null));
     }
     draw();
@@ -304,6 +361,7 @@
   function tags(a) {
     const t = [];
     if (a.app_admin) t.push(el('span', { class: 'own-tag' }, '운영자'));
+    if (susp && susp[String(a.uid)]) t.push(el('span', { class: 'own-tag soft' }, '막힘'));
     if ((a.roles || []).some(r => r.scope === '전체')) t.push(el('span', { class: 'own-tag' }, '교회 관리자'));
     if (a.email && !a.email_confirmed) t.push(el('span', { class: 'own-tag soft' }, '이메일 확인 전'));
     return t.length ? el('div', { class: 'ac-tags' }, ...t) : null;
@@ -318,6 +376,8 @@
     const st = { summary: d.summary, items: (d.list.items || []).slice(), total: num(d.list.total), offset: 0, size: pageSize(), view: viewPref(),
       q: '', sort: sortPref(), app: '', provider: '', role: '', church: '', busy: false, err: '' };
     const churches = (d.churches && d.churches.items) || [];
+    susp = d.suspended ? suspMap(d.suspended) : null;
+    api.session().then(x => { meUid = String(x && x.uid || ''); }, () => {});
     const listBox = el('div', { class: 'ac-list' });
     const redraw = () => sec.replaceChildren(...build().filter(x => x != null));
     const opts = () => ({ q: st.q, limit: st.size, offset: st.offset, sort: st.sort, app: st.app, provider: st.provider, role: st.role, church: st.church });
@@ -340,6 +400,7 @@
       replace: f => { const k = st.items.findIndex(x => x.uid === f.uid); if (k >= 0) st.items[k] = f; },
       gone: async () => { await reloadSummary(); await load(true); },
       summary: () => reloadSummary(),
+      suspReload: async () => { try { susp = suspMap(await api.accountSuspended()); } catch (e) { /* 꼬리표는 다음에 */ } },
       onClose: () => redraw()
     };
     const more = a => el('button', { class: 'link', type: 'button', onclick: () => openDetail(a, ctx), 'aria-label': (a.email || '이메일 없는 계정') + ' 자세히' }, '자세히');
@@ -360,7 +421,7 @@
           el('thead', null, el('tr', null, sortHead('이메일', ['email']), th('로그인'), sortHead('가입', ['new', 'old']), th('마지막 로그인'), sortHead('마지막 접속', ['seen']),
             th('앱'), th('교회'), th('역할'), th('공동체'), el('th', { scope: 'col' }, el('span', { class: 'sr' }, '자세히')))),
           el('tbody', null, ...st.items.map(a => el('tr', null,
-            el('td', { class: 'ac-em' }, el('span', { class: 'ac-em-t' }, a.email || '이메일 없음'), a.email && !a.email_confirmed ? el('span', { class: 'own-tag soft' }, '확인 전') : null),
+            el('td', { class: 'ac-em' }, el('span', { class: 'ac-em-t' }, a.email || '이메일 없음'), a.email && !a.email_confirmed ? el('span', { class: 'own-tag soft' }, '확인 전') : null, susp && susp[String(a.uid)] ? el('span', { class: 'own-tag soft' }, '막힘') : null),
             el('td', null, provs(a).join(', ')),
             el('td', { class: 'n' }, day(a.created_at)),
             el('td', { class: 'n' }, day(a.last_sign_in_at)),

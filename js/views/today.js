@@ -53,8 +53,8 @@
       ['교회 카드의 "이용 단계"에서 단계(시범·무료·유료), 끝나는 날, 메모를 기록해요. 입금을 확인한 뒤 손으로 바꿔요. 기능을 막지는 않아요.', '오늘 화면에 "30일 안에 끝나는 교회"와 "기간이 지난 교회"가 보여요. 누르면 그 교회만 걸러져 열려요.', '목록을 시트로 옮기려면 교회 화면 아래 "CSV 내려받기(운영용)"를 써요.']],
     ['의견과 신고', 'feedback', '의견함',
       ['의견은 읽고 "읽었어요"를 눌러요. 쌓였으면 종류로 거른 뒤 "보이는 것 모두 읽었어요"를 쓸 수 있어요.', '공동체 신고는 공동체 메뉴에서 "자세히 보기"로 봐요. 공동체를 닫으면 되돌릴 수 없고 30일 뒤 지워져요.']],
-    ['화면이 이상할 때', 'storage', '저장 공간',
-      ['"서버 SQL이 아직 없어요"가 보이면 저장 공간 화면 맨 아래 "서버 준비 상태"에서 "점검하기"를 눌러 어느 번호가 빠졌는지 봐요.', '로그인이 안 되면 코이데에서 쓰던 로그인 방법과 같은지 확인해요.', '공용 컴퓨터에서는 다 쓰고 꼭 로그아웃해요.']]
+    ['화면이 이상할 때', 'storage', '서버 상태',
+      ['"서버 SQL이 아직 없어요"가 보이면 서버 상태 화면 맨 아래 "서버 준비 상태"에서 "점검하기"를 눌러 어느 번호가 빠졌는지 봐요.', '로그인이 안 되면 코이데에서 쓰던 로그인 방법과 같은지 확인해요.', '공용 컴퓨터에서는 다 쓰고 꼭 로그아웃해요.']]
   ];
   let guideOpen = false;   // 5분마다 오늘 화면을 새로 그려도 열어 둔 안내가 닫히지 않게 기억한다
   function guide() {
@@ -74,6 +74,7 @@
     if (num(ap.pending)) rows.push(row('신청 기다림', num(ap.pending) + '건', 'apply'));
     if (num(t.feedback_unread)) rows.push(row('안 읽은 의견', num(t.feedback_unread) + '건', 'feedback'));
     if (num(t.reports_new)) rows.push(row('새 신고', num(t.reports_new) + '건', 'community'));
+    if (num(t.inquiry_open)) rows.push(row('답 기다리는 문의', num(t.inquiry_open) + '건', 'inquiry'));
     if (num(ch.no_admin)) rows.push(row('활동 관리자가 아직 없는 교회', num(ch.no_admin) + '곳', 'church?f=noadmin'));
     if (ending) rows.push(row('이용 기간이 30일 안에 끝나는 교회', ending + '곳', 'church?f=ending'));
     if (ended) rows.push(row('이용 기간이 지난 교회', ended + '곳', 'church?f=ended'));

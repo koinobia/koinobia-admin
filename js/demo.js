@@ -4,11 +4,13 @@
    (이용 통계) ?demo=small 038 이전 서버 모양 확인용(거의 다 가림)  ?demo=empty 기록 없음(가린 값 없음)  ?demo=error 첫 호출 뒤 이용 통계 호출이 계속 실패
    (이용 단계 042) ?demo&no042 교회 카드에 이용 단계 칸이 없는 옛 서버 모양(오늘 화면 줄도 없음)  이용 단계 저장은 메모리에만 반영
    ?demo&db=72 / ?demo&db=95  저장 공간 사용 비율을 바꿔 본다(기본 50)
+   (서버 상태 058) ?demo&srv=warn 경고가 모두 걸린 모양  ?demo&no058 함수가 없는 모양  ?demo=error&net 서버가 답하지 않을 때(잠든 서버 안내)
    (이용 통계 040) ?demo&no040 핵심 지표·이상 신호·기능과 다시 오기·묶음 비교·출시 표시 함수가 없는 모양  &floor 오래된 기록이 접힌 모양  &alert=none|off|quiet 이상 신호 없음·기록 꺼짐·조용한 앱
    (이용 통계 041) ?demo&no041 연구 탭(코드북·수집 변경 기록·연구용 내보내기) 함수가 없는 모양. 수집 변경 기록 추가는 메모리에만 반영
    (소식 045·046) ?demo&no045 소식 글 함수가 없는 모양  ?demo&no046 개발 노트·옮기기 전(045만 있는) 서버 모양  ?demo=empty 글이 없는 모양. 글 쓰기·올리기·지우기는 메모리에만 반영
    (계정 051) ?demo&no051 계정 목록·교회 관리자 지정 함수가 없는 모양  ?demo=empty 계정 없음. 지정·해제는 메모리에만 반영
    (공동체 신고 gbs 042) ?demo&nocm 디다코 공동체 신고 함수가 없는 모양(코이데만 보임)
+   (공지·문의함 057) ?demo&no057 공지·문의·앱 버전 기준 함수가 없는 모양  ?demo=empty 공지·문의 없음. 쓰기는 메모리에만 반영
    (이름이 나오는 화면을 만들 때 `<b>굵게</b>`처럼 HTML을 넣어 글자로만 보이는지 본다) */
 (function () {
   const q = new URLSearchParams(location.search);
@@ -54,7 +56,23 @@
   const logs = [{ at: '2026-11-18T09:30:00+09:00', action: 'setting', target: 'church_apply=on' }, { at: '2026-11-17T20:05:00+09:00', action: 'church-create', target: 'c3' },
     { at: '2026-11-16T11:00:00+09:00', action: 'church-plan', target: 'c4=무료' }, { at: '2026-11-15T10:20:00+09:00', action: 'church-state', target: 'c2=멈춤' },
     { at: '2026-11-14T16:45:00+09:00', action: 'invite', target: 'c4' }, { at: '2026-11-12T09:10:00+09:00', action: 'setting', target: 'usage_track=off' }, { at: '2025-12-30T09:00:00+09:00', action: 'church-rename', target: 'c1' }];
-  const putLog = (action, target) => { logs.unshift({ at: new Date().toISOString(), action, target }); };
+  // 운영 기록 쪽 넘기기(056): 지어낸 60여 건. id는 클수록 새것, who는 한 운영자의 이메일 전체('' 이면 알 수 없음). ?demo=empty는 기록 없음
+  const WHO = ['admin1@example.com', 'admin2@example.com', ''];
+  const pageLogs = mode === 'empty' ? [] : (() => {
+    const acts = [['setting', 'church_apply=on'], ['church-create', 'c3'], ['church-plan', 'c4=무료'], ['church-state', 'c2=멈춤'], ['invite', 'c4'], ['code-add', 'c1'], ['code-stop', 'c1'], ['church-rename', 'c1'],
+      ['news-save', ''], ['report_done', 'c1'], ['member_remove', 'c1'], ['admin_set', 'koide:c1'], ['account_suspend', 'days=7,reason=report'], ['account_unsuspend', ''], ['usage-collect-log', 'note='],
+      ['account_delete', 'provider=kakao'], ['app_admin_add', ''], ['news-delete', ''], ['apply-delete', 'status=거절'], ['setting', 'usage_track=off'], ['church-delete', 'kind=테스트'], ['admin_unset', 'didako:c2']];
+    return Array.from({ length: 63 }, (_, i) => { const a = acts[(i * 7) % acts.length]; return { id: 63 - i, at: new Date(Date.now() - (i * 11 + 3) * 36e5 * (1 + i / 9)).toISOString(), action: a[0], target: a[1], who: WHO[i % 3] }; });
+  })();
+  const putLog = (action, target) => {
+    logs.unshift({ at: new Date().toISOString(), action, target });
+    pageLogs.unshift({ id: (pageLogs[0] ? pageLogs[0].id : 0) + 1, at: new Date().toISOString(), action, target, who: 'admin1@example.com' });
+  };
+  // 계정 잠시 막기(056). 지어낸 계정 하나(kihoon)는 처음부터 막혀 있다
+  const SUSP_REASONS = ['report', 'abuse', 'spam', 'other'];
+  const suspended = mode === 'empty' ? {} : { 'a3000000-0000-4000-8000-000000000003': { until: new Date(Date.now() + 5 * 864e5).toISOString(), reason: 'abuse', at: new Date(Date.now() - 2 * 864e5).toISOString() } };
+  // 운영자 2단계 로그인(056): ?demo=mfa 처음 등록하는 화면, ?demo=mfacode 번호만 넣는 화면. 번호는 123456만 맞는다
+  let mfaNeed = mode === 'mfa' ? 'enroll' : mode === 'mfacode' ? 'verify' : 'none';
   churches.forEach(c => c.codes.forEach(x => usedCodes.push(x.code)));
   const normCode = v => String(v || '').toUpperCase().replace(/[^A-Z0-9가-힣]/g, '');
   const cList = () => ({ items: JSON.parse(JSON.stringify(churches)).map(c => { if (q.has('no042')) { delete c.plan; delete c.plan_until; delete c.plan_note; } return c; }) });
@@ -155,6 +173,34 @@
   const dbSize = () => ({
     bytes: Math.round(524288000 * dbPct / 100), limit_bytes: 524288000, percent: dbPct, usage_events: mode === 'empty' ? 0 : 18342, oldest_event: mode === 'empty' ? null : '2026-04-21T03:00:00+09:00',
     top_tables: [['usage_event', 61865984, 18342], ['church_item', 20971520, 9120], ['church_member', 4194304, 1210], ['church_household', 2097152, 640], ['auth_user', 1048576, 480], ['admin_log', 524288, 120], ['church_dept', 262144, 60], ['church_code', 131072, 30], ['church_link', 65536, 12], ['koide_setting', 32768, 6]].map(t => ({ table: t[0], bytes: t[1], rows: t[2] }))
+  });
+  // 서버 상태(058). ?demo&srv=warn 한도·잠듦·자동 작업 실패·밀린 알림이 모두 걸린 모양  ?demo=empty 막 만든 서버 모양  ?demo&no058 함수가 없는 모양
+  //   (오류 화면의 '서버가 잠들었을 수 있어요' 안내는 ?demo=error&net)
+  const srvStatus = () => {
+    const warn = q.get('srv') === 'warn', fresh = mode === 'empty';
+    return {
+      checked_at: new Date().toISOString(),
+      db: { bytes: dbSize().bytes, limit: 524288000 },
+      files: { ok: true, bytes: warn ? 966367641 : fresh ? 0 : 52428800, count: fresh ? 0 : 340, limit: 1073741824 },
+      users: { total: fresh ? 0 : accts.length + 470, active30: warn ? 36500 : fresh ? 0 : 212, limit: 50000 },
+      activity: { last_use: fresh ? null : dayAgo(warn ? 6 : 0), last_sign_in: fresh ? null : dayAgo(warn ? 6 : 0), pause_days: 7 },
+      connections: { now: warn ? 52 : 9, max: 60 },
+      cron: fresh ? { ok: false } : { ok: true,
+        jobs: [{ name: 'church_tidy', schedule: '30 17 * * *', active: true, last_at: dayAgo(warn ? 1 : 0), last_status: warn ? 'failed' : 'succeeded', fails7: warn ? 3 : 0 },
+               { name: 'usage_cleanup', schedule: '10 18 1 * *', active: !warn, last_at: dayAgo(12), last_status: 'succeeded', fails7: 0 }],
+        last_fail: warn ? { name: 'church_tidy', at: dayAgo(1), msg: 'ERROR: canceling statement due to statement timeout <b>굵게</b>' } : null },
+      errors: { ok: true, koide: warn ? 48 : fresh ? 0 : 3, didako: warn ? 12 : fresh ? 0 : 1, koide_before: warn ? 9 : fresh ? 0 : 4, didako_before: warn ? 2 : 0, last_at: fresh ? null : dayAgo(1) },
+      push: { ok: true, pending: warn ? 7 : 0, oldest_at: warn ? dayAgo(0.1) : null }
+    };
+  };
+  // 백업 표(058). 화면 확인용으로 지어낸 줄 몇 개만 둔다(한 쪽 2줄이라 쪽 넘기기도 본다)
+  const bkTables = () => ({
+    accounts: accts.map(x => ({ id: x.uid, email: x.email, created_at: x.created_at, last_sign_in_at: x.last_sign_in_at, raw_app_meta_data: { provider: x.provider, providers: x.providers } })),
+    app_admin: accts.filter(x => x.app_admin).map(x => ({ user_id: x.uid, added_at: x.created_at })),
+    church: churches.map(c => ({ id: c.id, name: c.name, kind: c.kind, status: c.status, plan: c.plan, created_at: c.created_at })),
+    feedback: fbAll.map(f => clone(f)),
+    news_post: newsAll.map(n => clone(n)),
+    koide_setting: Object.keys(settings).map(k => ({ key: k, value: settings[k] }))
   });
   const today = () => ({
     apply: { pending: applies.filter(a => a.status === '대기').length, made: applies.filter(a => a.status === '만듦').length },
@@ -502,11 +548,75 @@
     if (!bkOk(a.p_book)) throw bad('올바르지 않은 요청이에요.');
   };
   const clone = v => JSON.parse(JSON.stringify(v));
+  const MFA_QR = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21" shape-rendering="crispEdges"><rect width="21" height="21" fill="#fff"/><path fill="#000" d="M1 1h7v7H1zM13 1h7v7h-7zM1 13h7v7H1zM3 3v3h3V3zM15 3v3h3V3zM3 15v3h3v-3zM10 1h2v2h-2zM10 5h2v3h-2zM9 10h3v2H9zM13 10h2v3h-2zM16 12h4v2h-4zM10 14h3v2h-3zM14 16h2v4h-2zM18 17h2v3h-2zM10 18h2v2h-2z"/></svg>');
+  // 공지·문의·앱 버전 기준(pray-for 057). ?demo&no057 서버 SQL이 없는 모양, ?demo=empty 공지·문의 없음. 쓰기는 메모리에만 반영
+  const nqDay = n => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+  const nqKst = (s, end) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return null; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + (end ? 1 : 0), -9)); return d; };
+  const notices = mode === 'empty' ? [] : [
+    { id: 'n1', app: 'all', tone: 'warn', title: '12월 20일 밤 11시에 점검해요', body: '30분쯤 앱이 열리지 않을 수 있어요.', starts_at: nqDay(-1).toISOString(), ends_at: nqDay(7).toISOString(), created_at: nqDay(-1).toISOString() },
+    { id: 'n2', app: 'koide', tone: 'info', title: '기도 노트에 <b>예시</b> 기록이 생겼어요', body: '', starts_at: nqDay(2).toISOString(), ends_at: nqDay(9).toISOString(), created_at: nqDay(-2).toISOString() },
+    { id: 'n3', app: 'didako', tone: 'info', title: '새 교재가 나왔어요', body: '교재 탭에서 볼 수 있어요.', starts_at: nqDay(-20).toISOString(), ends_at: nqDay(-5).toISOString(), created_at: nqDay(-20).toISOString() }
+  ];
+  const noticeOut = () => ({ items: clone(notices.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+    .map(n => Object.assign({}, n, { state: new Date(n.starts_at) > new Date() ? 'soon' : new Date(n.ends_at) > new Date() ? 'on' : 'off' }))) });
+  const inqs = mode === 'empty' ? [] : [
+    { id: 'q1', app: 'koide', place: 'note', at: nqDay(-3).toISOString(), body: '기도 시간 알림이 가끔 늦게 와요. 아이폰이에요.', ver: '1.0', email: 'yesi.kim@example.com', provider: 'kakao', reply: null, replied_at: null, seen: false, closed: false },
+    { id: 'q2', app: 'didako', place: 'community', at: nqDay(-1).toISOString(), body: '<i>모임장</i>을 다른 분께 넘기고 싶어요. 어디서 하나요?', ver: '', email: 'leader.demo@example.com', provider: 'google', reply: null, replied_at: null, seen: false, closed: false },
+    { id: 'q3', app: 'koide', place: 'church', at: nqDay(-6).toISOString(), body: '교회 코드를 잃어버렸어요.', ver: '', email: 'park.demo@example.com', provider: 'apple', reply: '교회 관리자께 여쭤 보시면 더보기에서 코드를 다시 볼 수 있어요.', replied_at: nqDay(-5).toISOString(), seen: true, closed: false },
+    { id: 'q4', app: 'didako', place: 'note', at: nqDay(-12).toISOString(), body: '고마워요!', ver: '', email: '', provider: 'kakao', reply: null, replied_at: null, seen: false, closed: true }
+  ];
+  const vers = [{ app: 'koide', platform: 'ios', min_ver: '', latest_ver: '1.1', store_url: '', updated_at: null }, { app: 'didako', platform: 'ios', min_ver: '', latest_ver: '', store_url: '', updated_at: null }];
+  const inqState = x => x.closed ? 'closed' : x.reply ? 'answered' : 'open';
+  function nqDemo(name, a) {
+    if (!/^admin_(notice|inquiry|version)_/.test(name)) return undefined;
+    if (q.has('no057')) throw err('PGRST202', 'function not found', 404);
+    if (name === 'admin_notice_list') return noticeOut();
+    if (name === 'admin_notice_save') {
+      const t = String(a.p_title || '').trim(), b = String(a.p_body || '').trim();
+      if (!t) throw bad('제목을 적어 주세요.');
+      if (!a.p_to) throw bad('끝 날짜를 골라 주세요.');
+      if (a.p_from && a.p_to < a.p_from) throw bad('끝 날짜가 시작일보다 빨라요.');
+      const from = a.p_from ? nqKst(a.p_from) : new Date(), s0 = from > new Date() ? from : new Date();
+      let n = notices.find(x => x.id === a.p_id);
+      if (!n) { n = { id: 'n' + Date.now(), created_at: new Date().toISOString(), starts_at: s0.toISOString() }; notices.push(n); }
+      else if (new Date(n.starts_at) > new Date() || a.p_from) n.starts_at = s0.toISOString();
+      Object.assign(n, { app: a.p_app, tone: a.p_tone === 'warn' ? 'warn' : 'info', title: t, body: b, ends_at: nqKst(a.p_to, true).toISOString() });
+      return noticeOut();
+    }
+    if (name === 'admin_notice_end') { const n = notices.find(x => x.id === a.p_id); if (!n) throw bad('그 공지를 찾지 못했어요.'); n.ends_at = new Date().toISOString(); return noticeOut(); }
+    if (name === 'admin_notice_delete') { const i = notices.findIndex(x => x.id === a.p_id); if (i < 0) throw bad('그 공지를 찾지 못했어요.'); notices.splice(i, 1); return noticeOut(); }
+    if (name === 'admin_inquiry_count') return { open: inqs.filter(x => inqState(x) === 'open').length };
+    if (name === 'admin_inquiry_list') {
+      const pool = inqs.filter(x => !a.p_app || x.app === a.p_app);
+      const counts = { open: 0, answered: 0, closed: 0 }; pool.forEach(x => { counts[inqState(x)]++; });
+      const items = pool.filter(x => !a.p_status || inqState(x) === a.p_status)
+        .sort((x, y) => a.p_status === 'open' ? String(x.at).localeCompare(String(y.at)) : String(y.at).localeCompare(String(x.at)));
+      return { counts, items: clone(items.slice(0, Number(a.p_limit) || 50)) };
+    }
+    if (name === 'admin_inquiry_reply') {
+      const x = inqs.find(i => i.id === a.p_id); if (!x) throw bad('그 문의를 찾지 못했어요. 보낸 분이 탈퇴했을 수 있어요.');
+      const t = String(a.p_reply || '').trim(); if (!t) throw bad('답을 적어 주세요.');
+      Object.assign(x, { reply: t, replied_at: new Date().toISOString(), seen: false }); return { ok: true };
+    }
+    if (name === 'admin_inquiry_close') { const x = inqs.find(i => i.id === a.p_id); if (!x) throw bad('그 문의를 찾지 못했어요.'); x.closed = a.p_closed !== false; return { ok: true }; }
+    if (name === 'admin_version_list') return { items: clone(vers) };
+    if (name === 'admin_version_set') {
+      const re = /^\d{1,4}(\.\d{1,4}){0,2}$/, mn = String(a.p_min || '').trim(), lt = String(a.p_latest || '').trim(), u = String(a.p_url || '').trim();
+      if ((mn && !re.test(mn)) || (lt && !re.test(lt))) throw bad('버전은 1.2.0처럼 숫자와 점으로 적어 주세요.');
+      if (u && !/^https:\/\/(apps\.apple\.com|play\.google\.com)\//.test(u)) throw bad('앱스토어 주소(https://apps.apple.com/…)를 넣어 주세요.');
+      Object.assign(vers.find(v => v.app === a.p_app), { min_ver: mn, latest_ver: lt, store_url: u, updated_at: new Date().toISOString() });
+      return { items: clone(vers) };
+    }
+    return undefined;
+  }
   window.AdminDemo = {
     mode,
+    mfaState: () => Promise.resolve({ need: mfaNeed, factorId: 'demo-factor' }),
+    mfaEnroll: () => Promise.resolve({ factorId: 'demo-factor', qr: MFA_QR, secret: 'DEMOSECRETEXAMPLE234567ABCD' }),
+    mfaVerify: code => (String(code) === '123456' ? (mfaNeed = 'none', Promise.resolve(true)) : Promise.reject({ code: 'bad', message: '번호가 맞지 않아요. 인증 앱의 새 번호를 넣어 주세요.' })),
     rpc: (name, a) => new Promise((ok, no) => setTimeout(() => {
       if (mode === 'out') return no(err('28000', 'login', 401));
-      if (mode === 'error' && !failed) { failed = true; return no(err('XX000', 'internal', 500)); }
+      if (mode === 'error' && !failed) { failed = true; return no(q.has('net') ? err('', 'Failed to fetch', 0) : err('XX000', 'internal', 500)); }
       if (name === 'admin_me') return ok({ admin: mode !== 'notadmin' });
       if (mode === 'notadmin') return no(err('P0001', 'bad: 앱 관리자만 할 수 있어요.', 400));
       if (name === 'admin_today') return ok(today());
@@ -533,6 +643,11 @@
           const g = demoGive(it);
           if (g) throw bad(g);
           return ok(applyList());
+        }
+        if (name === 'church_apply_admin_delete') {
+          const it = applies.find(x => x.id === a.p_id);
+          if (!it) throw bad('신청을 찾지 못했어요. 이미 지워졌을 수 있어요.');
+          applies.splice(applies.indexOf(it), 1); putLog('apply-delete', 'status=' + it.status); return ok(applyList());
         }
         if (name === 'church_apply_reject') {
           const it = find(a.p_id), r = String(a.p_reason || '');
@@ -583,7 +698,47 @@
           c.n = Math.max(0, c.n - 1);
           return ok({ ok: true });
         }
+        if (/^admin_(church_usage|support_sums|leave_reasons)$/.test(name)) {
+          if (q.has('no060')) throw err('PGRST202', 'function not found', 404);
+          const hide = n => (n >= 1 && n <= 4 ? { n: null, small: true } : { n, small: false });
+          const mon = new Date(); mon.setDate(1);
+          const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+          if (name === 'admin_church_usage') {
+            const wk = new Date(); wk.setDate(wk.getDate() - wk.getDay());
+            const items = churches.map((c, i) => {
+              const k = mode === 'empty' ? 0 : [18, 3, 0, 6][i % 4], kw = mode === 'empty' ? 0 : Math.round(k * [0.7, 0.4, 0.9, 0][i % 4]);
+              const dl = mode === 'empty' ? 0 : [12, 3, 0, 7][i % 4], dw = mode === 'empty' ? 0 : [9, 2, 0, 0][i % 4];
+              return { id: c.id, koide: { linked: k, week: hide(kw) }, didako: { linked: dl, week: hide(dw) } };
+            });
+            const sum = (a, f) => items.reduce((s, x) => s + f(x[a]), 0);
+            const raw = (a, i) => { const x = items[i][a].week; return x.small ? 2 : x.n; };
+            return ok({ week_start: iso(wk), items, total: { churches: items.length,
+              koide: { linked: sum('koide', x => x.linked), week: items.reduce((s, _, i) => s + raw('koide', i), 0), churches: items.filter(x => x.koide.linked > 0).length },
+              didako: { linked: sum('didako', x => x.linked), week: items.reduce((s, _, i) => s + raw('didako', i), 0), churches: items.filter(x => x.didako.linked > 0).length } } });
+          }
+          if (name === 'admin_support_sums') {
+            const e = mode === 'empty';
+            return ok({ join: { koide: { total: e ? 0 : 3, month: e ? 0 : 1 }, didako: { total: e ? 0 : 14, month: e ? 0 : 4 } }, cheers: { total: cheerAll.length, month: e ? 0 : 9 },
+              monthly: q.has('no047') ? null : { active: e ? 0 : 6, amount: e ? 0 : 85000, paid: e ? 0 : 23 }, month_start: iso(mon) });
+          }
+          const m = Math.min(13, Math.max(1, Number(a.p_months) || 12)), f = mode === 'empty' ? 0 : m === 1 ? 0.3 : m === 3 ? 0.6 : 1;
+          const base = { rarely: [11, 6], hard: [4, 7], other: [2, 1], privacy: [6, 0], moved: [3, 5], restart: [1, 0], etc: [0, 2], none: [9, 8] };
+          const items = Object.keys(base).map(r => { const k = Math.round(base[r][0] * f), d = Math.round(base[r][1] * f); return { reason: r, koide: hide(k), didako: hide(d), all: hide(k + d) }; });
+          const tk = Object.keys(base).reduce((s, r) => s + Math.round(base[r][0] * f), 0), td = Object.keys(base).reduce((s, r) => s + Math.round(base[r][1] * f), 0);
+          const from = new Date(mon); from.setMonth(from.getMonth() - (m - 1));
+          return ok({ from: iso(from), to: iso(mon), months: m, items, total: { koide: tk, didako: td, all: tk + td } });
+        }
+        { const nq = nqDemo(name, a); if (nq !== undefined) return ok(nq); }
         if (name === 'admin_db_size') return ok(dbSize());
+        if (name === 'admin_server_status' || /^admin_backup_/.test(name)) {
+          if (q.has('no058')) throw err('PGRST202', 'not found', 404);
+          if (name === 'admin_server_status') return ok(srvStatus());
+          if (name === 'admin_backup_list') return ok({ v: 1, at: new Date().toISOString(), items: Object.keys(bkTables()).map(k => ({ key: k, rows: bkTables()[k].length, page: 2 })) });
+          const t = bkTables()[a.p_key];
+          if (!t) throw bad('백업할 수 없는 표예요.');
+          const off = Number(a.p_offset) || 0, rows = t.slice(off, off + 2);
+          return ok({ key: a.p_key, rows: clone(rows), next: rows.length < 2 ? null : off + 2 });
+        }
         if (/^admin_news_/.test(name)) {
           if (q.has('no045')) throw err('PGRST202', 'not found', 404);
           if (name === 'admin_news_list') return ok(newsOut());
@@ -741,6 +896,29 @@
         }
         if (name === 'admin_church_list') return ok(cList());
         if (name === 'admin_setting_list') return ok(sList());
+        if (name === 'admin_log_page') {
+          if (q.has('no056')) throw err('PGRST202', 'not found', 404);
+          const lim = Math.min(200, Number(a.p_limit) || 50), acts = a.p_actions || [];
+          const rows = pageLogs.filter(x => (a.p_before == null || x.id < Number(a.p_before)) && (!acts.length || acts.includes(x.action)));
+          return ok({ items: clone(rows.slice(0, lim)), more: rows.length > lim });
+        }
+        if (/^admin_account_(suspend|unsuspend|suspended)$/.test(name)) {
+          if (q.has('no056')) throw err('PGRST202', 'not found', 404);
+          if (name === 'admin_account_suspended') return ok({ items: Object.keys(suspended).map(uid => Object.assign({ uid }, suspended[uid])) });
+          const ac = accts.find(x => x.uid === a.p_uid);
+          if (!ac) throw bad('계정을 찾지 못했어요.');
+          if (name === 'admin_account_unsuspend') {
+            if (!suspended[ac.uid]) throw bad('막혀 있지 않은 계정이에요.');
+            delete suspended[ac.uid]; putLog('account_unsuspend', ''); return ok({ ok: true });
+          }
+          if (ac.uid === ME || ac.app_admin) throw bad('운영자 계정은 막을 수 없어요.');
+          const days = Number(a.p_days);
+          if (!(days >= 1 && days <= 365)) throw bad('기간은 1~365일이에요.');
+          if (!SUSP_REASONS.includes(a.p_reason)) throw bad('이유를 골라 주세요.');
+          const until = new Date(Date.now() + days * 864e5).toISOString();
+          suspended[ac.uid] = { until, reason: a.p_reason, at: new Date().toISOString() }; putLog('account_suspend', 'days=' + days + ',reason=' + a.p_reason);
+          return ok({ ok: true, until });
+        }
         if (name === 'admin_log_list') return ok({ items: JSON.parse(JSON.stringify(logs.slice(0, Math.min(200, Number(a.p_limit) || 50)))) });
         if (name === 'admin_setting_set') {
           if (!allowed[a.p_key]) throw bad('바꿀 수 없는 스위치예요.');
@@ -787,6 +965,18 @@
             x.status = op === 'stop' ? '멈춤' : '열림'; putLog('code-' + op, ch.id);
           }
           return ok(cList());
+        }
+        if (name === 'admin_church_delete_check' || name === 'admin_church_delete') {
+          const ch = churches.find(c => c.id === a.p_id);
+          if (!ch) throw bad('교회를 찾지 못했어요. 이미 지워졌을 수 있어요.');
+          if (name === 'admin_church_delete_check') {
+            return ok({ ok: true, name: ch.name, kind: ch.kind, status: ch.status, will: { members: ch.counts.members, admins: ch.counts.admins,
+              households: ch.counts.households, didakoHouseholds: 0, communities: ch.id === 'c1' ? 1 : 0, applies: applies.filter(x => x.churchId === ch.id).length } });
+          }
+          if (String(a.p_confirm || '').trim() !== ch.name.trim()) throw bad('확인 글이 교회 이름과 맞지 않아요.');
+          for (let i = applies.length - 1; i >= 0; i--) if (applies[i].churchId === ch.id) applies.splice(i, 1);
+          accts.forEach(x => { if (x.church === ch.id) x.church = null; x.roles = x.roles.filter(r => r.church_id !== ch.id); });
+          churches.splice(churches.indexOf(ch), 1); putLog('church-delete', 'kind=' + ch.kind); return ok(cList());
         }
         if (name === 'admin_church_invite') {
           const ch = church(a.p_id);
