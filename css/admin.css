@@ -752,6 +752,14 @@ a.btn { text-decoration: none; }
 .sv-dl .actions { min-height: 36px; }
 .sv-dl-state { margin: 0; }
 .sv .ap-info dd, .sv .ap-info dt, .sv .msg, .sv .hint { word-break: keep-all; }
+/* 나쁜 말 목록(2026-12-13): 줄의 왼쪽(이름·설명)이 남는 폭을 차지하고, 시험 칸은 입력칸이 넓게 */
+.wd-row > div:first-child { flex: 1 1 11em; min-width: 0; }
+.wd-row .hint { margin: .15em 0 0; }
+.aa-form .wd-test { flex-wrap: nowrap; }
+.wd-test .field { flex: 1 1 auto; min-width: 0; }
+.wd-res .msg { margin: 0; }
+.wd-test .btn { flex: none; white-space: nowrap; min-height: 44px; }
+.card.aa-form.wd-card { margin: 12px 0; }
 /* 공지·문의함(2026-12-13, 서버 pray-for 057) */
 .nq-ed { max-width: 640px; }
 textarea.field.nq-body { min-height: 6.5em; resize: vertical; line-height: 1.6; }

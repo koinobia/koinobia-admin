@@ -86,6 +86,19 @@
   // 계정(051·053). 이메일 전체(지어낸 example.com 주소)와 로그인 방법 전부·이메일 확인. 이름·닉네임은 오지 않는다. 교회 id는 위 교회 목록과 같다.
   // 데모의 내 계정은 a1(운영자). ?demo=many는 계정을 70개로 늘려 쪽 넘기기를 본다
   const dayAgo = n => new Date(Date.now() - n * 864e5).toISOString();
+  // 나쁜 말 목록과 기능 켜고 끄기(059). 데모 낱말은 지어낸 순한 말이다(실제 목록은 서버에만 있다)
+  const words = mode === 'empty' ? [] : [
+    { pattern: '멍청이|멍청아', note: '시험용 묶음(데모)', base: true, added_at: null },
+    { pattern: '나쁜놈|나쁜 놈', note: '시험용 묶음 둘(데모)', base: true, added_at: null },
+    { pattern: '바보탱이', note: '데모로 더한 낱말', base: false, added_at: dayAgo(2) }
+  ];
+  const wordsGone = mode === 'empty' ? [] : [{ pattern: '못난이', note: '뺀 묶음(데모)', removed_at: dayAgo(1) }];
+  const escRe = w => w.replace(/[.^$|()[\]{}*+?\\]/g, '\\$&');
+  const unRe = p => p.replace(/\\(.)/g, '$1');
+  const wList = () => clone({ items: words.slice().sort((a, b) => (b.added_at || '').localeCompare(a.added_at || '') || a.pattern.localeCompare(b.pattern)).map(w => Object.assign({}, w, { word: w.base ? null : unRe(w.pattern) })), removed: wordsGone });
+  const FEAT = ['sync', 'support', 'survey', 'feedback', 'accounts'];
+  const featOff = mode === 'empty' ? {} : { 'didako:survey': dayAgo(0) };
+  const fList = () => ({ items: ['koide', 'didako'].flatMap(app => FEAT.map(key => ({ app, key, off: !!featOff[app + ':' + key], off_at: featOff[app + ':' + key] || null }))) });
   const am = (uid, email, providers, created, seen, apps, sync, churchId, cm, appAdmin, roles, conf) => ({ uid, email, provider: providers[0], providers, email_confirmed: conf !== false,
     created_at: created, last_sign_in_at: seen, last_seen: seen, apps, sync, church: churchId, community: cm, app_admin: !!appAdmin, roles: roles || [] });
   const accts = mode === 'empty' ? [] : [
@@ -893,6 +906,43 @@
           if (!ac) throw bad('해제할 관리자를 찾지 못했어요.');
           const k = ac.roles.findIndex(r => r.admin_id === a.p_admin);
           putLog('admin_unset', a.p_app + ':' + ac.roles[k].church_id); ac.roles.splice(k, 1); return ok({ ok: true });
+        }
+        if (name === 'admin_word_list') return ok(wList());
+        if (name === 'admin_word_add') {
+          const w = String(a.p_word || '').trim().toLowerCase().replace(/\s+/g, ' ');
+          if (w.length < 2) throw bad('두 글자 이상 적어 주세요. 한 글자는 평범한 글까지 너무 많이 걸려요.');
+          if (w.length > 40) throw bad('40자까지 적을 수 있어요.');
+          const pt = escRe(w);
+          if (words.some(x => x.pattern === pt)) throw bad('이미 목록에 있어요.');
+          words.push({ pattern: pt, note: String(a.p_note || '').trim().slice(0, 60), base: false, added_at: new Date().toISOString() });
+          putLog('word-add', w); return ok(wList());
+        }
+        if (name === 'admin_word_remove') {
+          const k = words.findIndex(x => x.pattern === a.p_pattern);
+          if (k < 0) throw bad('목록에 없는 낱말이에요. 화면을 새로 불러와 주세요.');
+          const [x] = words.splice(k, 1);
+          if (x.base) wordsGone.unshift({ pattern: x.pattern, note: x.note, removed_at: new Date().toISOString() });
+          putLog('word-remove', unRe(x.pattern)); return ok(wList());
+        }
+        if (name === 'admin_word_restore') {
+          const k = wordsGone.findIndex(x => x.pattern === a.p_pattern);
+          if (k < 0) throw bad('뺀 목록에 없는 낱말이에요. 화면을 새로 불러와 주세요.');
+          const [x] = wordsGone.splice(k, 1); words.push({ pattern: x.pattern, note: x.note, base: true, added_at: null });
+          putLog('word-restore', x.pattern); return ok(wList());
+        }
+        if (name === 'admin_word_test') {
+          const t = String(a.p_text || '').slice(0, 500).toLowerCase();
+          if (!t.trim()) throw bad('시험할 글을 적어 주세요.');
+          const hits = words.filter(x => new RegExp(x.pattern, 'i').test(t)).map(x => ({ pattern: x.pattern, note: x.note, base: x.base, word: x.base ? null : unRe(x.pattern) }));
+          return ok({ blocked: hits.length > 0, hits });
+        }
+        if (name === 'admin_feature_list') return ok(fList());
+        if (name === 'admin_feature_set') {
+          if (!['koide', 'didako'].includes(a.p_app)) throw bad('앱은 koide 또는 didako예요.');
+          if (!FEAT.includes(a.p_key)) throw bad('끌 수 없는 기능이에요.');
+          const id = a.p_app + ':' + a.p_key;
+          if (a.p_off) { if (!featOff[id]) featOff[id] = new Date().toISOString(); } else delete featOff[id];
+          putLog('feature', id + '=' + (a.p_off ? 'off' : 'on')); return ok(fList());
         }
         if (name === 'admin_church_list') return ok(cList());
         if (name === 'admin_setting_list') return ok(sList());

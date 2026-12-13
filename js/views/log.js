@@ -10,6 +10,7 @@
     member_remove: '공동체 지체 내보냄', report_done: '신고 처리함',
     account_delete: '회원 삭제', account_suspend: '계정 막음', account_unsuspend: '계정 막기 해제',
     admin_set: '교회 관리자 정함', admin_unset: '교회 관리자 해제', app_admin_add: '운영자 넣음', app_admin_remove: '운영자 뺌',
+    'word-add': '나쁜 말 추가', 'word-remove': '나쁜 말 삭제', 'word-restore': '나쁜 말 복원', feature: '기능 전환',
     'notice-add': '공지 올림', 'notice-edit': '공지 수정', 'notice-end': '공지 내림', 'notice-delete': '공지 삭제',
     'inquiry-reply': '문의 답함', 'inquiry-close': '문의 닫음', 'inquiry-reopen': '문의 다시 엶', 'version-set': '업데이트 기준 바꿈'
   };
@@ -19,12 +20,13 @@
     ['account', '계정', ['account_delete', 'account_suspend', 'account_unsuspend', 'admin_set', 'admin_unset', 'app_admin_add', 'app_admin_remove']],
     ['church', '교회', ['church-create', 'church-rename', 'church-state', 'church-plan', 'church-delete', 'code-add', 'code-stop', 'code-open', 'invite', 'apply-delete']],
     ['community', '공동체', ['member_remove', 'report_done']],
-    ['setting', '설정', ['setting', 'usage-collect-log']],
+    ['setting', '설정', ['setting', 'usage-collect-log', 'feature', 'word-add', 'word-remove', 'word-restore']],
     ['news', '소식', ['news-save', 'news-delete']],
     ['notice', '공지·문의', ['notice-add', 'notice-edit', 'notice-end', 'notice-delete', 'inquiry-reply', 'inquiry-close', 'inquiry-reopen', 'version-set']]
   ];
   const SWITCH = { church_open: '교회 문', church_apply: '교회 신청', community_open: '코이데 공동체', didako_community_open: '디다코 공동체', usage_track: '이용 통계 기록' };
   const SW = { off: '꺼짐', admins: '관리자만', on: '켜짐' };
+  const FEATURE = { sync: '노트 동기화', support: '후원 안내', survey: '교회 설문', feedback: '의견 보내기', accounts: '계정 바꾸기' };   // 기능 켜고 끄기(059)
   const REASON = { report: '신고가 쌓임', abuse: '나쁜 말이나 괴롭힘', spam: '광고나 도배', other: '기타' };
   const APPS = { koide: '코이데', didako: '디다코' };
   const PROV = { kakao: '카카오', google: '구글', apple: '애플', email: '이메일' };
@@ -57,6 +59,7 @@
       if (!x) return '';
       let m;
       if (action === 'account_suspend' && (m = /^days=(\d+),reason=(\w+)$/.exec(x))) return m[1] + '일, ' + (REASON[m[2]] || m[2]);
+      if (action === 'feature' && (m = /^(\w+):(\w+)=(\w+)$/.exec(x))) return (APPS[m[1]] || m[1]) + ' ' + (FEATURE[m[2]] || m[2]) + ' ' + PLAN_ARROW + ' ' + (SW[m[3]] || m[3]);
       if (action === 'setting' && (m = /^([^=]+)=(.*)$/.exec(x))) return (SWITCH[m[1]] || m[1]) + ' ' + PLAN_ARROW + ' ' + (SW[m[2]] || m[2]);
       if ((action === 'admin_set' || action === 'admin_unset') && (m = /^(\w+):(.+)$/.exec(x))) return (APPS[m[1]] || m[1]) + ', ' + (cname(m[2]) || m[2]);
       if (action === 'church-state' && (m = /^(.+)=(.+)$/.exec(x))) return (cname(m[1]) || m[1]) + ' ' + PLAN_ARROW + ' ' + m[2];
