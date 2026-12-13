@@ -752,3 +752,15 @@ a.btn { text-decoration: none; }
 .sv-dl .actions { min-height: 36px; }
 .sv-dl-state { margin: 0; }
 .sv .ap-info dd, .sv .ap-info dt, .sv .msg, .sv .hint { word-break: keep-all; }
+/* 공지·문의함(2026-12-13, 서버 pray-for 057) */
+.nq-ed { max-width: 640px; }
+textarea.field.nq-body { min-height: 6.5em; resize: vertical; line-height: 1.6; }
+.nq-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.nq-dates .field { width: 100%; min-width: 0; }
+.nq-title { overflow-wrap: anywhere; word-break: keep-all; line-height: 1.45; }
+.nq-reply { display: flex; flex-direction: column; gap: .35em; padding: .8em; border-radius: 12px; background: var(--accent-soft); }
+.nq-reply .label { color: var(--accent); }
+.nq-h2 { margin: 28px 0 10px; }
+.nq-also { margin-bottom: 8px; }
+.nq-also .btn { text-decoration: none; }
+.fb-text.nq-text { word-break: keep-all; }
