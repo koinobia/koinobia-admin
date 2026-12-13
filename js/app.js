@@ -6,7 +6,7 @@
   const root = document.getElementById('app');
   const MENU = [
     ['today', '오늘'], ['apply', '교회 신청'], ['church', '교회'], ['accounts', '계정'], ['usage', '이용 통계'],
-    ['feedback', '의견함'], ['cheers', '응원 글'], ['books', '교재'], ['community', '공동체'], ['storage', '서버 상태'], ['news', '소식']
+    ['feedback', '의견함'], ['cheers', '응원 글'], ['sums', '합계'], ['books', '교재'], ['community', '공동체'], ['storage', '서버 상태'], ['news', '소식']
   ];
   const S = { today: null, sess: null, admin: false, seq: 0, last: 0 };
   const BASE_TITLE = document.title;
@@ -129,8 +129,9 @@
     } else if (cur === 'church') {
       let d;
       try {
-        const r = await Promise.all([api.settingList(), api.churchList(), api.logList().catch(() => null)]);
-        d = { settings: r[0], churches: r[1], log: r[2] };
+        // 이번 주 숫자(060)는 못 받아도 교회 화면은 그대로 그린다(그 줄만 빠진다)
+        const r = await Promise.all([api.settingList(), api.churchList(), api.logList().catch(() => null), api.churchUsage().catch(e => (e && (e.code === 'login' || e.code === 'forbidden') ? Promise.reject(e) : null))]);
+        d = { settings: r[0], churches: r[1], log: r[2], usage: r[3] };
       } catch (e) { return my === S.seq && fail(e); }
       if (my !== S.seq) return;
       body = Views.churches.render(d);
@@ -162,6 +163,8 @@
       }
       if (my !== S.seq) return;
       body = Views.cheers.render(d);
+    } else if (cur === 'sums') {
+      body = Views.sums.render();
     } else if (cur === 'books') {
       let d;
       try {
