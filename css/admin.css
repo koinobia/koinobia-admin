@@ -462,6 +462,8 @@ select.nw-pill { appearance: auto; }
 .md b { font-weight: 600; }
 .md a { color: var(--accent); }
 .md blockquote { margin: .9em 0 0; padding: .8em 1em; border-left: 3px solid var(--accent-mid); background: var(--surface-2); border-radius: 0 12px 12px 0; }
+.md-figs { margin: .9em 0 0; display: flex; flex-direction: column; gap: 8px; }
+.md-fig { margin: 0; padding: 14px 16px; border: 1px dashed var(--line-strong, var(--line)); border-radius: 12px; background: var(--surface-2); color: var(--ink-2); font-size: .9em; }
 .nw-tools .nw-ib { width: 40px; }
 @media (max-width: 499px) { .nw-tools .nw-ib { width: 36px; } .nw-tools-in { gap: 0; } }
 /* 교재: 디다코 앱 [디다코 교재 만들기]와 같은 틀(줄 목록 카드, 두 칸, 단계 카드, 아래 저장 막대)을 이 사이트의 색 변수로 옮겼다(2026-12-03) */
