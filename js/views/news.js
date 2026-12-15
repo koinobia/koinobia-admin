@@ -8,6 +8,7 @@
   const TAGS = ['공지', '업데이트', '안내', '이야기', '개발 철학'];
   const HELP = ['빈 줄은 문단 나누기예요. 줄만 바꾸면 그 자리에서 줄이 바뀌어요.',
     '# 제목 → 작은 제목, > 인용, - 점 목록, 1. 번호 목록, **굵게**, *기울임*, [글자](https://주소)처럼 써요.',
+    '사진은 한 줄에 ![설명](/screens/news/이름.jpg)처럼 쓰면 그 자리에 들어가요(사진 파일은 대문 사이트에 먼저 올려 둬야 해요). 미리보기에는 사진 자리만 보여요.',
     '위의 단추를 누르면 이런 모양이 알아서 들어가요. 미리보기에서 실제 모양을 볼 수 있어요.'];
   const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const dayText = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? m[1] + '년 ' + (+m[2]) + '월 ' + (+m[3]) + '일' : String(v || ''); };
