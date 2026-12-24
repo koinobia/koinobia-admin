@@ -1,24 +1,27 @@
-/* 코이데(app/index.html)의 기본(초록) 테마 밝은 값을 복사해 늘 밝게 쓴다. 기기가 어두운 모드여도 바꾸지 않는다(어두운 모드 분기는 두지 않는다).
-   코이데 색이 바뀌면 이 복사본도 손으로 맞춘다. 화면 색은 코이데 변수만 쓰고, 그래프는 아래 그래프 전용 팔레트(--chart-*, --seq-*)만 쓴다. */
+/* 코이노비아 새 디자인(2026-12-24)을 관리자에 맞게 옮겼다: 청금색(#2B3FAE)·짙은 남색(#141C4F)·회색 바탕(#F4F5F8)·프리텐다드. koinobia.com과 같은 색과 글꼴, 둥근 알약 단추.
+   매일 쓰는 도구라 큰 여백과 움직임은 옮기지 않았다. 기기가 어두운 모드여도 늘 밝다(어두운 모드 분기는 두지 않는다).
+   색은 아래 변수만 쓰고, 그래프는 그래프 전용 팔레트(--chart-*, --seq-*)만 쓴다. 이 값을 바꾸면 koinobia.com의 색과 맞는지 본다. */
+@font-face { font-family: Pretendard; font-weight: 400 500; font-display: swap; src: url(../fonts/Pretendard-Regular.woff2) format('woff2'); }
+@font-face { font-family: Pretendard; font-weight: 600 800; font-display: swap; src: url(../fonts/Pretendard-SemiBold.woff2) format('woff2'); }
 :root {
   color-scheme: light;
-  --page: #E8EBE8; --surface: #F7F8F6; --surface-2: #E9EDEA;
-  --ink: #1B2523; --ink-2: #5B6965; --line: #D7DEDA; --line-strong: #B9C4BF;
-  --accent: #2B6A62; --accent-mid: #8DBDB5; --accent-soft: #DCEBE7; --on-accent: #FFFFFF;
+  --page: #F4F5F8; --surface: #FFFFFF; --surface-2: #ECEEF4;
+  --ink: #14161F; --ink-2: #626675; --line: #E3E5EC; --line-strong: #C6CAD6;
+  --accent: #2B3FAE; --accent-mid: #8F9BDD; --accent-soft: #E7EAF8; --on-accent: #FFFFFF; --deep: #141C4F;
   --warn: #9A5A14; --warn-soft: #F5E8D6;
-  /* 그래프 전용 팔레트. 구분(chart): 첫 색은 --accent, 나머지는 밝은 바탕에서 서로 구분되고 색각 이상에도 구분되는 순서(검증 도구로 확인). 같은 이름은 늘 같은 색.
+  /* 그래프 전용 팔레트. 구분(chart): 첫 색은 --accent, 나머지는 밝은 바탕에서 서로 구분되고 색각 이상에도 구분되는 순서. 같은 이름은 늘 같은 색.
      차례(seq): --accent-soft에서 --accent까지 다섯 단계(히트맵·코호트). chart-other는 '그 밖·알 수 없음'. */
-  --chart-1: #2B6A62; --chart-2: #EB6834; --chart-3: #2A78D6; --chart-4: #E87BA4; --chart-5: #EDA100; --chart-other: #5B6965;
-  --seq-1: #DCEBE7; --seq-2: #B0CBC6; --seq-3: #7FA8A1; --seq-4: #417B73; --seq-5: #2B6A62;
+  --chart-1: #2B3FAE; --chart-2: #EB6834; --chart-3: #12A08A; --chart-4: #E87BA4; --chart-5: #EDA100; --chart-other: #626675;
+  --seq-1: #E7EAF8; --seq-2: #BEC6EE; --seq-3: #8F9BDD; --seq-4: #5568C6; --seq-5: #2B3FAE;
   --base: 16px;
-  --f-display: 'Gowun Batang', 'AppleMyungjo', 'Batang', serif;
-  --f-body: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --f-display: Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --f-body: Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
 }
 @media (min-width: 1000px) { :root { --base: 15px; } }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-body { background: var(--page); color: var(--ink); font-family: var(--f-body); font-size: var(--base); line-height: 1.55; -webkit-tap-highlight-color: transparent; }
+body { background: var(--page); color: var(--ink); font-family: var(--f-body); font-size: var(--base); line-height: 1.55; letter-spacing: -.01em; word-break: keep-all; -webkit-tap-highlight-color: transparent; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button, a { touch-action: manipulation; }
 .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
@@ -27,23 +30,23 @@ button, a { touch-action: manipulation; }
 .aa-logo { display: inline-flex; align-items: center; min-height: 28px; }
 .aa-logo img { display: block; height: 18px; width: auto; }
 @media (min-width: 700px) { .aa-logo img { height: 20px; } }
-h1 { font-family: var(--f-display); font-size: 1.5em; line-height: 1.3; margin: .2em 0 .5em; }
+h1 { font-family: var(--f-display); font-size: 1.6em; font-weight: 700; letter-spacing: -.035em; line-height: 1.25; margin: .2em 0 .5em; }
 h2 { font-size: 1.05em; margin: 0; }
 .eyebrow { font-size: .85em; font-weight: 600; color: var(--ink-2); margin: 1.6em 0 .3em; }
 .hint { font-size: .82em; color: var(--ink-2); margin: .4em 0 0; }
 .loading { color: var(--ink-2); }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 12px 0; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: .4em; min-height: 44px; padding: 0 1.1em; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 16px; margin: 12px 0; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .4em; min-height: 44px; padding: 0 1.3em; border-radius: 999px; border: 1.5px solid var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
 .btn.ghost { background: transparent; color: var(--accent); }
-.btn:hover { filter: brightness(1.08); }
-.btn.ghost:hover { background: var(--accent-soft); filter: none; }
+.btn:hover { background: var(--deep); border-color: var(--deep); filter: none; }
+.btn.ghost:hover { background: var(--accent-soft); border-color: var(--accent); filter: none; }
 .btn:active { transform: none; }
-.btn.small { min-height: 36px; padding: 0 .8em; font-size: .88em; border-radius: 10px; }
+.btn.small { min-height: 36px; padding: 0 1em; font-size: .88em; border-radius: 999px; }
 .btn.wide { width: 100%; }
 .btn:disabled, .btn.ghost:disabled { opacity: 1; background: var(--surface-2); border-color: var(--line-strong); color: var(--ink-2); cursor: not-allowed; }
 .btn:disabled:hover, .btn.ghost:disabled:hover { filter: none; background: var(--surface-2); }
 .link { background: none; border: 0; padding: .3em .2em; color: var(--accent); font-weight: 600; font-size: .88em; min-height: 36px; cursor: pointer; }
-.field { width: 100%; min-height: 44px; padding: .5em .75em; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); }
+.field { width: 100%; min-height: 44px; padding: .5em .85em; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); }
 .btn:focus-visible, .link:focus-visible, .field:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* 로그인 전·앱 관리자 아님 화면 */
 .gate { max-width: 440px; margin: 12vh auto 0; }
@@ -510,7 +513,7 @@ select.nw-pill { appearance: auto; }
 .bk-cover { flex: none; width: 56px; aspect-ratio: 600 / 845; border-radius: 3px 6px 6px 3px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); box-shadow: 0 2px 6px -3px color-mix(in srgb, var(--ink) 35%, transparent); display: flex; }
 .bk-cover.big { width: 96px; }
 .bk-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.bk-cover-ph { display: flex; align-items: center; justify-content: center; width: 100%; padding: 3px; text-align: center; font-family: var(--f-display); font-size: 9px; line-height: 1.25; color: var(--ink-2); word-break: keep-all; overflow: hidden; }
+.bk-cover-ph { display: flex; align-items: center; justify-content: center; width: 100%; padding: 3px; text-align: center; font-family: 'Gowun Batang', 'AppleMyungjo', 'Batang', serif; font-size: 9px; line-height: 1.25; color: var(--ink-2); word-break: keep-all; overflow: hidden; }
 .bk-cover.big .bk-cover-ph { font-size: 12px; padding: 6px; }
 .bk-cover-row { cursor: default; }
 /* 두 칸: PC에서는 왼쪽·오른쪽, 좁은 화면에서는 위아래 */
@@ -598,12 +601,12 @@ select.nw-pill { appearance: auto; }
 /* 미리보기: 앱 화면과 같은 차례와 모양 */
 .bk-pv-head { overflow-wrap: anywhere; }
 .bk-pv-book { margin: 0; font-size: .88em; color: var(--ink-2); }
-.bk-pv-title { font-family: var(--f-display); font-size: 1.5em; line-height: 1.35; margin: .2em 0 .5em; word-break: keep-all; }
-.bk-passage { display: inline-flex; align-items: center; font-family: var(--f-display); font-weight: 700; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: .3em .95em; }
+.bk-pv-title { font-family: 'Gowun Batang', 'AppleMyungjo', 'Batang', serif; font-size: 1.5em; line-height: 1.35; margin: .2em 0 .5em; word-break: keep-all; }
+.bk-passage { display: inline-flex; align-items: center; font-family: 'Gowun Batang', 'AppleMyungjo', 'Batang', serif; font-weight: 700; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: .3em .95em; }
 .bk-pv-head .hint { margin-top: .7em; }
 .bk-stage-sec { display: flex; flex-direction: column; gap: 10px; margin: 0 0 12px; }
 .bk-stage-sec .card { margin: 0; }
-.bk-stage-h { font-family: var(--f-display); font-size: 1.1em; margin: 8px 2px 0; }
+.bk-stage-h { font-family: 'Gowun Batang', 'AppleMyungjo', 'Batang', serif; font-size: 1.1em; margin: 8px 2px 0; }
 .bk-qcard { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; }
 .bk-qcard .bk-pills { font-size: .95em; }
 .bk-q-t { font-size: 1.06em; line-height: 1.55; margin: 0; word-break: keep-all; }
@@ -626,7 +629,7 @@ select.nw-pill { appearance: auto; }
 .bk-lead .empty { color: var(--ink-2); }
 .bk-fold { min-height: 36px; margin: -8px -6px -8px 0; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--accent); font-weight: 600; font-size: .9em; cursor: pointer; }
 .bk-deep .bk-eyebrow { margin-bottom: 4px; }
-.bk-deep-lead { font-family: var(--f-display); font-size: 1.12em; margin: 0 0 4px; word-break: keep-all; }
+.bk-deep-lead { font-family: 'Gowun Batang', 'AppleMyungjo', 'Batang', serif; font-size: 1.12em; margin: 0 0 4px; word-break: keep-all; }
 .bk-pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
 .bk-pv-pane .card .bk-pre + .bk-pre { margin-top: 6px; }
 /* 제본용 PDF */
@@ -823,12 +826,12 @@ textarea.field.nq-body { min-height: 6.5em; resize: vertical; line-height: 1.6; 
 .nv-logo { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; text-decoration: none; }
 .nv-logo img { display: block; height: 18px; width: auto; }
 .nv-side, .nv-pc { display: none; }
-.nv-bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); background: var(--page); border-bottom: 1px solid var(--line); }
+.nv-bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); background: color-mix(in srgb, var(--page) 88%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
 .nv-findbtn { margin-left: auto; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
 .nv-sub { display: flex; gap: 6px; overflow-x: auto; padding: 10px 16px; padding-left: max(16px, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); scrollbar-width: none; }
 .nv-sub::-webkit-scrollbar { display: none; }
-.nv-chip { flex: none; display: inline-flex; align-items: center; gap: .4em; min-height: 44px; padding: 0 1em; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 600; font-size: .9em; white-space: nowrap; }
-.nv-chip[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.nv-chip { flex: none; display: inline-flex; align-items: center; gap: .4em; min-height: 44px; padding: 0 1.1em; border-radius: 999px; border: 0; background: var(--surface-2); color: var(--ink); text-decoration: none; font-weight: 600; font-size: .9em; white-space: nowrap; }
+.nv-chip[aria-current="page"] { background: var(--ink); color: var(--on-accent); }
 .nv-body { max-width: 1100px; margin: 0 auto; padding: 18px 16px calc(112px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
 .nv-tabs { position: fixed; z-index: 15; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-width: 560px; margin: 0 auto; display: flex; height: 64px; padding: 0 4px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 14%, transparent); }
 .nv-tab { flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--ink-2); text-decoration: none; font-size: .7em; font-weight: 500; border-radius: 18px; }
