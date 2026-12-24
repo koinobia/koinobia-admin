@@ -152,6 +152,27 @@
     applyGiveAdmin: id => rpc('church_apply_give_admin', { p_id: id }),
     // 신청서 한 줄 지우기(055). 대기·만듦·거절 어느 것이든. 만든 교회는 그대로 둔다
     applyDelete: id => rpc('church_apply_admin_delete', { p_id: id }),
+    // 코이노비아 리포트(koinobia-report 저장소 supabase/001_report.sql). 담당자 이름·이메일·전화, 의뢰 메모, 이름 없는 응답은 화면 메모리에서만 쓴다. SQL이 없으면 code:'sql'
+    reportList: () => rpc('admin_report_list'),
+    reportGet: id => rpc('admin_report_get', { p_id: id }),
+    reportAdd: p => rpc('admin_report_add', { p }),
+    reportAccept: (id, price, days) => rpc('admin_report_accept', { p_id: id, p_price: price, p_days: days }),
+    reportReject: id => rpc('admin_report_reject', { p_id: id }),
+    reportPaid: (id, paid) => rpc('admin_report_paid', { p_id: id, p_paid: !!paid }),
+    reportQuestions: (surveyId, questions) => rpc('admin_report_questions', { p_survey: surveyId, p_questions: questions }),
+    reportClose: id => rpc('admin_report_close', { p_id: id }),
+    reportExtend: (id, date) => rpc('admin_report_extend', { p_id: id, p_close: date }),
+    reportGo: id => rpc('admin_report_go', { p_id: id }),
+    reportTexts: (id, rev, texts) => rpc('admin_report_texts', { p_id: id, p_rev: rev, p_texts: texts }),
+    reportRedo: id => rpc('admin_report_redo', { p_id: id }),
+    reportPdf: id => rpc('admin_report_pdf', { p_id: id }),          // {pdf(base64), pages, fresh}
+    reportSend: (id, read) => rpc('admin_report_send', { p_id: id, p_read: read === true }),
+    reportCancel: id => rpc('admin_report_cancel', { p_id: id }),
+    reportDelete: (id, church) => rpc('admin_report_delete', { p_id: id, p_church: church }),
+    reportRows: surveyId => rpc('admin_report_rows', { p_survey: surveyId }),  // {questions, rows}
+    reportRetry: id => rpc('admin_report_retry', { p_id: id }),
+    reportSettingGet: () => rpc('admin_report_setting_get'),          // {accepting:'on'|'off', bank, reply_to}
+    reportSettingSet: (key, value) => rpc('admin_report_setting_set', { p_key: key, p_value: value }),
     // 교회 목록·스위치(036). 사람 이름·계정 번호는 오지 않는다
     churchList: () => rpc('admin_church_list'),
     churchCreate: (name, kind, code, dept) => rpc('admin_church_create', { p_name: name, p_kind: kind, p_code: code, p_dept: dept }),

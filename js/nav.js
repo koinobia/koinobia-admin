@@ -5,7 +5,7 @@
   const { el } = UI;
   const GROUPS = [
     { key: 'today', name: '오늘', items: [['today', '오늘']] },
-    { key: 'church', name: '교회', items: [['apply', '교회 신청'], ['church', '교회'], ['books', '교재']] },
+    { key: 'church', name: '교회', items: [['apply', '교회 신청'], ['church', '교회'], ['report', '리포트'], ['books', '교재']] },
     { key: 'people', name: '회원', items: [['accounts', '계정'], ['community', '공동체'], ['privacy', '개인정보']] },
     { key: 'talk', name: '소통', items: [['feedback', '의견함'], ['inquiry', '문의함'], ['cheers', '응원 글'], ['notice', '공지'], ['news', '소식']] },
     { key: 'nums', name: '숫자', items: [['usage', '이용 통계'], ['sums', '합계']] },
@@ -38,6 +38,7 @@
     today: ['M3 11l9-7 9 7', 'M5 9.5V20h14V9.5', 'M10 20v-5h4v5'],
     apply: ['M6 3h9l4 4v14H6z', 'M14 3v5h5', 'M12.5 11v6', 'M9.5 14h6'],
     church: ['M12 2v5', 'M10 4h4', 'M5 21V11l7-4 7 4v10', 'M10 21v-5h4v5', 'M3 21h18'],
+    report: ['M6 3h9l4 4v14H6z', 'M14 3v5h5', 'M9 17v-3', 'M12.5 17v-6', 'M16 17v-4'],
     books: ['M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z', 'M5 17a3 3 0 0 1 3-3h11'],
     accounts: ['M12 4a4 4 0 1 1 0 8a4 4 0 1 1 0-8', 'M4 21a8 8 0 0 1 16 0'],
     community: ['M9 4a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7', 'M2.5 20a6.5 6.5 0 0 1 13 0', 'M16 4.5a3.3 3.3 0 0 1 0 6.3', 'M18 14a6 6 0 0 1 3.5 6'],

@@ -946,3 +946,9 @@ textarea.field.nq-body { min-height: 6.5em; resize: vertical; line-height: 1.6; 
   .cl-c { font-size: .92em; }
   .cl-chev { position: static; translate: none; text-align: center; }
 }
+
+/* 리포트: 카드 사이 간격은 두고, 카드 안 글의 큰 위아래 여백을 줄인다 */
+.rp-sec .card.aa-form { margin: 12px 0; }
+.rp-sec .msg:not(.us-empty) { margin: 0; }
+.rp-sec .card > .msg + *, .rp-sec .card > * + .actions { margin-top: .6em; }
+.rp-sec .card > .ac-danger { border-top: 0; padding-top: 0; }
