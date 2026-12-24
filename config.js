@@ -6,5 +6,5 @@ window.ADMIN_CONFIG = {
   // 앱별 시작 주소
   APPS: { koide: 'https://koide.koinobia.com/app/', didako: 'https://didako.koinobia.com/note/' },
   // 이 화면의 버전. 푸터의 로그인 방법 옆 도움말 안에 보인다
-  VERSION: '2026-12-13 공동체 목록'
+  VERSION: '2026-12-24 리포트'
 };

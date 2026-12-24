@@ -1,0 +1,588 @@
+/* 리포트: 교회가 의뢰한 이름 없는 설문(코이노비아 리포트)을 다룬다. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐 보낸다.
+   담당자 연락처, 의뢰 메모, 이름 없는 응답은 화면 메모리에서만 쓴다(저장소에 적지 않는다). 글은 모두 textContent로만 넣는다(UI.el).
+   교회끼리 순위나 비교는 없다. 목록은 서버가 준 순서(새 것이 위) 그대로다. */
+(function () {
+  const { el, toast } = UI;
+  const SITE = 'https://koinobia.com/report';
+  const STATE = { new: '새 의뢰', accepted: '확인 기다림', open: '응답 받는 중', few: '응답 부족', closed: '만드는 중', draft: '읽고 보내기', sent: '보냄', rejected: '거절', cancelled: '취소' };
+  const PRODUCT = { A: '교인 전체', B: '섬기는 사람', C: '새가족', all: '교회 종합' };
+  const JOB = { mail_new: '새 의뢰 알림 메일', mail_accept: '수락 안내 메일', mail_note: '고칠 것 알림 메일', mail_open: '설문 링크 메일', mail_few: '응답 부족 알림 메일',
+    analyze: '계산과 해설 초안', render: 'PDF 다시 만들기', mail_draft: '초안 완성 알림 메일', mail_send: '보고서 메일' };
+  const GROUPS = [['card', '요약'], ['rec', '제안'], ['text', '해설'], ['cross', '함께 본 결과'], ['plan', '할 일'], ['etc', '기타']];
+  const EMAIL = /^[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;]+$/;
+  const CONFLICT = '다른 곳에서 먼저 고쳤어요';
+
+  const kept = {};   // 고치는 중인 해설: kept[의뢰] = {rev, texts}. 메뉴를 옮겼다 와도 남는다
+  window.addEventListener('beforeunload', e => { if (Object.keys(kept).length) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ---- 도우미 ----
+  const kst = ms => new Date(ms + 9 * 36e5);
+  const today = plus => kst(Date.now() + (plus || 0) * 864e5).toISOString().slice(0, 10);
+  function md(v) {
+    const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(v || '');
+    if (m) return (+m[1]) + '월 ' + (+m[2]) + '일';
+    const t = Date.parse(v || '');
+    if (isNaN(t)) return '';
+    const d = kst(t);
+    return (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일';
+  }
+  const won = n => (Number(n) || 0).toLocaleString('ko-KR') + '원';
+  const product = o => (o.product === 'dept' ? '부서 리포트 (' + (o.dept || '부서') + ')' : PRODUCT[o.product] || o.product);
+  const kindName = (o, k) => (k === 'dept' ? o.dept || '부서' : PRODUCT[k] || k);
+  const ended = o => ['sent', 'rejected', 'cancelled'].includes(o.status) && !(o.status === 'sent' && o.job);
+  const pending = (o, kind) => !!o.job && o.job.kind === kind && o.job.state !== 'fail';
+  const failed = o => !!o.job && o.job.state === 'fail' && o.status !== 'rejected' && o.status !== 'cancelled';
+  const sumN = o => (o.surveys || []).reduce((s, x) => s + (Number(x.n) || 0), 0);
+  const noteOpen = o => !!o.church_note && !o.church_ok;
+
+  function next(o) {
+    if (failed(o)) return '실패한 일 다시 하기';
+    switch (o.status) {
+      case 'new': return '수락하거나 거절하기';
+      case 'accepted':
+        if (noteOpen(o)) return '고칠 곳이 있어요. 고친 뒤 다시 확인받기';
+        if (!o.paid) return o.church_ok ? '입금 확인하기' : '입금 확인하기 (교회 확인도 기다려요)';
+        return o.church_ok ? '설문 여는 중' : '교회 확인 기다리기';
+      case 'open': return sumN(o) + '명 답함, ' + md(o.close_on) + '까지';
+      case 'few': return '기간을 늘릴지 정하기';
+      case 'closed': return '보고서 만드는 중';
+      case 'draft': return pending(o, 'mail_send') ? '보내는 중' : '읽고 보내기';
+      case 'sent': return pending(o, 'mail_send') ? '다시 보내는 중' : md(o.sent) + '에 보냄';
+      default: return '할 일 없음';
+    }
+  }
+  function pill(o) {
+    const todo = o.status === 'new' || o.status === 'few' || (o.status === 'draft' && !pending(o, 'mail_send'))
+      || (o.status === 'accepted' && (!o.paid || noteOpen(o))) || failed(o);
+    return el('span', { class: todo ? 'ch-todo' : 'ch-todo warn' }, STATE[o.status] || o.status);
+  }
+
+  const card = (...kids) => el('div', { class: 'card' }, ...kids);
+  const form = (...kids) => el('div', { class: 'card aa-form' }, ...kids);
+  const msg = t => el('p', { class: 'msg' }, t);
+  const hint = t => el('p', { class: 'hint' }, t);
+  const h2 = t => el('h2', null, t);
+  const lab = t => el('p', { class: 'label' }, t);
+  const actions = (...kids) => el('div', { class: 'actions' }, ...kids);
+
+  function linkBox(name, url) {
+    return el('div', { class: 'aa-link' }, lab(name), el('code', null, url),
+      actions(el('button', { class: 'btn small', type: 'button', onclick: async () => {
+        try { await navigator.clipboard.writeText(url); toast('링크를 복사했어요.'); } catch (e) { toast('복사하지 못했어요. 링크를 길게 눌러 복사해 주세요.'); }
+      } }, '링크 복사')));
+  }
+
+  function render(d) {
+    const sec = el('section', { class: 'rp-sec' });
+    if (d && d.error) {
+      sec.replaceChildren(el('h1', null, '리포트'), card(msg(d.error)));
+      return sec;
+    }
+    const st = { list: d.list, filter: 'live', view: 'list', cur: null, busy: false, err: '', confirm: null, form: {}, open: new Set(), rows: null, setting: null };
+    let live = null;   // 글을 치는 동안 다시 그리지 않고 저장 막대와 보내기 칸만 바꾼다
+    const redraw = () => { live = null; sec.replaceChildren(...build()); };
+
+    // 서버를 부르는 동안 겹쳐 누르지 못하게 하고, 실패하면 입력값은 그대로 두고 알린다
+    async function run(fn) {
+      if (st.busy) return;
+      st.busy = true; st.err = ''; redraw();
+      try { await fn(); }
+      catch (e) { st.err = e.message || '하지 못했어요.'; toast(st.err); }
+      st.busy = false; redraw();
+    }
+    function act(fn, done) {
+      return run(async () => {
+        const r = await fn();
+        st.confirm = null;
+        if (r && 'result' in r) st.cur = r;
+        else {
+          try { st.cur = await api.reportGet(st.cur.id); }
+          catch (e) { st.err = '바뀐 내용을 다시 받지 못했어요. 새로 고침을 눌러 주세요.'; }
+        }
+        if (done) toast(done);
+      });
+    }
+    const reloadList = () => run(async () => { st.list = await api.reportList(); });
+    function fresh() { st.form = {}; st.rows = null; st.confirm = null; st.open = new Set(); st.err = ''; }
+    function toList(reload) {
+      st.view = 'list'; st.cur = null; fresh(); redraw(); window.scrollTo(0, 0);
+      if (reload) reloadList();
+    }
+    const openOrder = id => run(async () => {
+      const o = await api.reportGet(id);
+      fresh(); st.cur = o; st.view = 'detail'; window.scrollTo(0, 0);
+    });
+
+    // ---- 확인 단계 ----
+    const btn = (label, onclick, o) => el('button', { class: 'btn small' + (o && o.cls ? ' ' + o.cls : ''), type: 'button', disabled: st.busy || !!(o && o.off), onclick }, label);
+    const ask = name => () => { st.confirm = name; st.err = ''; redraw(); };
+    const back = () => btn('돌아가기', () => { st.confirm = null; st.err = ''; redraw(); }, { cls: 'ghost' });
+    const sure = (text, ok, fn) => el('div', { class: 'aa-link' }, msg(text), actions(btn(ok, fn), back()));
+
+    function field(label, key, attrs, init) {
+      const id = 'rp-f-' + key;
+      if (st.form[key] === undefined) st.form[key] = init == null ? '' : String(init);
+      const inp = el(attrs.rows ? 'textarea' : 'input', Object.assign({ class: 'field' + (attrs.rows ? ' pv-text' : ''), id }, attrs));
+      inp.value = st.form[key];
+      inp.addEventListener('input', () => { st.form[key] = inp.value; });
+      return [el('label', { class: 'f', for: id }, label), inp];
+    }
+
+    // ---- 목록 ----
+    function listView() {
+      const items = (st.list && st.list.items) || [];
+      const liveOnes = items.filter(o => !ended(o)), doneOnes = items.filter(ended);
+      const shown = st.filter === 'live' ? liveOnes : doneOnes;
+      const out = [UI.withInfo(el('h1', null, '리포트'), ['교회가 koinobia.com에서 보낸 설문 의뢰를 다뤄요. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐서 보내요.',
+        '계산, 해설 초안, PDF, 메일은 일꾼이 아침 8시부터 밤 10시까지 한 시간마다 확인해서 해요.'], { label: '리포트 도움말' }),
+      el('p', { class: 'aa-sum' }, '진행 중 ' + liveOnes.length + '건')];
+      const hour = kst(Date.now()).getUTCHours(), seen = Date.parse(st.list.worker_seen || '');
+      if (!st.list.worker_key) out.push(el('div', { class: 'card st-note bad' }, msg('일꾼 열쇠가 아직 없어요. 메일과 보고서가 만들어지지 않아요. docs/setup.md의 리포트 순서를 확인해 주세요.')));
+      else if (hour >= 11 && hour < 23 && (isNaN(seen) || Date.now() - seen > 3 * 36e5)) {
+        const t = isNaN(seen) ? '' : ' 마지막 확인: ' + md(st.list.worker_seen) + ' ' + kst(seen).toISOString().slice(11, 16);
+        out.push(el('div', { class: 'card st-note bad' }, msg('일꾼이 3시간 넘게 확인하러 오지 않았어요. GitHub의 koinobia-report 자동 실행을 확인해 주세요.' + t)));
+      }
+      if (!st.list.accepting) out.push(hint('지금은 새 의뢰를 받지 않아요. 설정에서 바꿀 수 있어요.'));
+      const tab = (k, label) => el('button', { class: 'btn small ghost', type: 'button', 'aria-pressed': String(st.filter === k), onclick: () => { st.filter = k; redraw(); } }, label);
+      out.push(el('div', { class: 'aa-acts fb-bar', role: 'group', 'aria-label': '거르기' }, tab('live', '진행 중 ' + liveOnes.length), tab('done', '끝난 것 ' + doneOnes.length)));
+      out.push(actions(
+        btn('의뢰 직접 넣기', () => { fresh(); st.view = 'add'; redraw(); window.scrollTo(0, 0); }),
+        btn('설정', () => run(async () => { const s = await api.reportSettingGet(); fresh(); st.setting = s; st.view = 'setting'; window.scrollTo(0, 0); }), { cls: 'ghost' }),
+        btn('새로 고침', reloadList, { cls: 'ghost' })));
+      if (st.err) out.push(el('p', { class: 'aa-err', role: 'alert' }, st.err));
+      if (!shown.length) out.push(card(el('p', { class: 'msg us-empty' }, st.filter === 'live' ? '진행 중인 의뢰가 없어요.' : '끝난 의뢰가 없어요.')));
+      else out.push(el('div', { class: 'nw-cards' }, ...shown.map(o => el('article', { class: 'nw-card' },
+        el('button', { class: 'nw-card-main', type: 'button', onclick: () => openOrder(o.id) },
+          el('span', { class: 'nw-card-title' }, o.church), el('span', { class: 'nw-card-sum' }, product(o))),
+        el('div', { class: 'nw-card-foot' }, pill(o), el('span', { class: 'nw-card-meta' }, next(o)))))));
+      return out;
+    }
+
+    // ---- 상세 ----
+    function jobBox(o) {
+      const j = o.job;
+      if (!j || o.status === 'rejected' || o.status === 'cancelled') return null;
+      const name = JOB[j.kind] || j.kind;
+      if (j.state === 'fail') {
+        return el('div', { class: 'card st-note bad' }, msg(name + ': 실패했어요.'), j.note ? msg(j.note) : null,
+          actions(btn('다시 하기', () => act(() => api.reportRetry(o.id), '다시 하도록 줄에 세웠어요.'))));
+      }
+      return el('div', { class: 'card st-note' }, msg(name + ': 기다리는 중이에요. 일꾼이 한 시간마다 확인해요.'), j.note ? hint('지난번 까닭: ' + j.note) : null);
+    }
+
+    function info(o) {
+      const rows = [];
+      const add = (k, v, cls) => rows.push(el('dt', null, k), el('dd', cls ? { class: cls } : null, v || '-'));
+      const ex = o.expected || {};
+      add('담당자', o.name);
+      add('이메일', o.email ? el('a', { class: 'aa-a', href: 'mailto:' + encodeURIComponent(o.email).replace(/%40/g, '@') }, o.email) : '');
+      add('전화', o.phone ? el('a', { class: 'aa-a', href: 'tel:' + o.phone.replace(/[^\d+]/g, '') }, o.phone) : '');
+      add('대상 인원', ['dept', 'A', 'B', 'C'].filter(k => ex[k] != null).map(k => kindName(o, k) + ' ' + ex[k] + '명').join(', '));
+      add('원하는 날', md(o.want));
+      add('해설 강의', o.lecture ? '원해요' : '원하지 않아요');
+      add('메모', o.memo, 'fb-text');
+      add('금액', o.price == null ? '' : won(o.price));
+      add('응답 기간', o.days ? o.days + '일' : '');
+      return card(el('dl', { class: 'ap-info' }, ...rows));
+    }
+
+    function newPart(o) {
+      const price = field('금액(원)', 'price', { type: 'number', min: '0', max: '10000000', step: '100' }, o.price);
+      const days = field('응답 기간(일)', 'days', { type: 'number', min: '3', max: '60' }, 14);
+      const vals = () => {
+        const p = Number(st.form.price), n = Number(st.form.days);
+        return String(st.form.price).trim() !== '' && Number.isInteger(p) && p >= 0 && p <= 10000000 && Number.isInteger(n) && n >= 3 && n <= 60 ? { p, n } : null;
+      };
+      const v = vals();
+      const choose = () => actions(btn('수락', () => {
+        if (!vals()) { st.err = '금액과 응답 기간을 다시 확인해 주세요.'; toast(st.err); return redraw(); }
+        ask('accept')();
+      }), btn('거절', ask('reject'), { cls: 'ghost warn' }));
+      let foot;
+      if (st.confirm === 'accept' && v) {
+        foot = sure(won(v.p) + ', ' + v.n + '일로 수락해요. 기본 문항을 만들고 담당자에게 안내 메일을 보내요.', '수락하기', () => act(() => api.reportAccept(o.id, v.p, v.n), '수락했어요.'));
+        // 값을 다시 고치면 확인 상자를 거둔다(치던 칸은 그대로 두려고 다시 그리지 않는다)
+        [price[1], days[1]].forEach(i => i.addEventListener('input', () => { st.confirm = null; if (foot.isConnected) foot.replaceWith(foot = choose()); }));
+      } else if (st.confirm === 'reject') {
+        foot = sure('거절하면 이 의뢰는 끝나요. 거절 메일은 가지 않으니 담당자께 따로 알려 주세요.', '거절하기', () => act(() => api.reportReject(o.id), '거절했어요.'));
+      } else foot = choose();
+      return [form(h2('수락 또는 거절'), ...price, ...days, hint('시범이면 금액을 0으로 적어 주세요. 0원이면 입금 확인 없이 진행해요.'), foot)];
+    }
+
+    function questionPart(o, s) {
+      const qs = o.questions && o.questions[s.kind];
+      if (!qs) return null;
+      const key = 'q:' + s.id;
+      if (!st.form[key]) st.form[key] = JSON.parse(JSON.stringify(qs));
+      const draft = st.form[key];
+      const bind = (inp, obj, k) => { inp.value = obj[k]; inp.addEventListener('input', () => { obj[k] = inp.value; }); return inp; };
+      const body = [];
+      draft.forEach((q, i) => {
+        const id = 'rp-q-' + s.id + '-' + i;
+        body.push(el('label', { class: 'f', for: id }, (i + 1) + '번 문항'), bind(el('textarea', { class: 'field pv-text', id, maxlength: '120', rows: '2' }), q, 'title'));
+        [['opts', '보기'], ['rows', '항목'], ['ends', '양 끝 말']].forEach(([k, name]) => {
+          if (!q[k]) return;
+          body.push(lab(name), ...q[k].map((x, j) => bind(el('input', { class: 'field', type: 'text', maxlength: '120', 'aria-label': (i + 1) + '번 문항 ' + name + ' ' + (j + 1) }), q[k], j)));
+        });
+      });
+      body.push(actions(btn(kindName(o, s.kind) + ' 문항 저장', () => {
+        const out = JSON.parse(JSON.stringify(qs));
+        let blank = false;
+        out.forEach((q, i) => {
+          if (q.title !== undefined) { q.title = String(draft[i].title).trim(); if (!q.title) blank = true; }
+          ['opts', 'rows', 'ends'].forEach(k => { if (q[k]) q[k] = draft[i][k].map(x => { const t = String(x).trim(); if (!t) blank = true; return t; }); });
+        });
+        if (blank) { st.err = '빈 칸이 있어요.'; toast(st.err); return redraw(); }
+        act(async () => { const r = await api.reportQuestions(s.id, out); delete st.form[key]; return r; }, '문항을 저장했어요.');
+      })));
+      const box = el('details', { class: 'aa-log', open: st.open.has(s.kind) }, el('summary', null, kindName(o, s.kind) + ' 문항 ' + qs.length + '개'), el('div', { class: 'aa-form' }, ...body));
+      box.addEventListener('toggle', () => { if (box.open) st.open.add(s.kind); else st.open.delete(s.kind); });
+      return box;
+    }
+
+    function acceptedPart(o) {
+      const money = [h2('입금')];
+      if (!Number(o.price)) money.push(msg('비용이 0원이라 입금 확인이 필요 없어요.'));
+      else if (!o.paid) {
+        money.push(msg(won(o.price) + ', 아직 확인 전이에요.'));
+        money.push(st.confirm === 'paid'
+          ? sure(o.church_ok ? '입금을 확인하면 바로 설문이 열리고 담당자에게 링크를 메일로 보내요.' : '입금을 확인한 것으로 적어요. 교회가 문항을 확인하면 설문이 열려요.', '확인했어요', () => act(() => api.reportPaid(o.id, true), '입금을 확인했어요.'))
+          : actions(btn('입금 확인', ask('paid'))));
+      } else money.push(msg(md(o.paid) + '에 입금을 확인했어요.'), actions(btn('입금 확인 취소', () => act(() => api.reportPaid(o.id, false), '입금 확인을 취소했어요.'), { cls: 'ghost' })));
+      const church = [h2('교회 확인'), msg(o.church_ok ? md(o.church_ok) + '에 교회가 문항을 확인했어요.' : '교회가 아직 확인하지 않았어요.')];
+      if (o.church_note) church.push(lab(o.church_ok ? '전에 적은 고칠 곳' : '교회가 적은 고칠 곳'), el('p', { class: 'fb-text' }, o.church_note));
+      church.push(linkBox('교회 화면', SITE + '/c/#' + o.token));
+      const qs = form(h2('문항 글'), hint('글만 고칠 수 있어요. 문항 수, 보기 수, 차례는 바꿀 수 없어요. 저장하면 교회 확인이 풀리고, 다시 확인해 달라는 메일이 가요.'),
+        ...(o.surveys || []).map(s => questionPart(o, s)));
+      return [form(...money), form(...church), qs];
+    }
+
+    function countTable(o) {
+      const th = t => el('th', { scope: 'col' }, t);
+      return [el('div', { class: 'card st-tbl-wrap' }, el('table', { class: 'st-tbl' },
+        el('thead', null, el('tr', null, th('설문'), th('답함'), th('대상'))),
+        el('tbody', null, ...(o.surveys || []).map(s => el('tr', null, el('td', null, kindName(o, s.kind)), el('td', null, s.n + '명'), el('td', null, ((o.expected || {})[s.kind] || 0) + '명')))))),
+      hint('설문마다 10명 이상 답해야 보고서를 만들 수 있어요.')];
+    }
+
+    function dateCard(o, title, init, note, label, done) {
+      const date = field('마감일', 'date', { type: 'date', min: today(), max: today(90) }, init);
+      return form(title ? h2(title) : null, ...date, hint(note), actions(btn(label, () => {
+        const v = st.form.date;
+        if (!v) { st.err = '마감일을 골라 주세요.'; toast(st.err); return redraw(); }
+        act(async () => { const r = await api.reportExtend(o.id, v); delete st.form.date; return r; }, done);
+      })));
+    }
+
+    function openPart(o) {
+      return [...countTable(o),
+        form(...(o.surveys || []).map(s => (o.links && o.links[s.kind] ? linkBox(kindName(o, s.kind) + ' 설문', SITE + '/s/#' + o.links[s.kind]) : null)), linkBox('교회 화면', SITE + '/c/#' + o.token)),
+        dateCard(o, null, o.close_on, '고른 날 밤 12시에 닫혀요.', '마감일 바꾸기', '마감일을 바꿨어요. 담당자에게 메일로 알려요.'),
+        card(st.confirm === 'close'
+          ? sure('지금 닫으면 더 답할 수 없어요. 10명보다 적게 답한 설문이 있으면 응답 부족으로 멈춰요.', '닫기 확정', () => act(() => api.reportClose(o.id), '설문을 닫았어요.'))
+          : actions(btn('지금 닫기', ask('close'), { cls: 'ghost' })))];
+    }
+
+    function fewPart(o) {
+      const ok = (o.surveys || []).filter(s => s.n >= 10), short = (o.surveys || []).filter(s => !(s.n >= 10));
+      let go = null;
+      if (!ok.length) go = card(msg('10명 이상 답한 설문이 없어요. 기간을 늘리거나 의뢰를 취소해 주세요.'));
+      else if (short.length) {
+        go = card(st.confirm === 'go'
+          ? sure(short.map(s => kindName(o, s.kind)).join(', ') + ' 설문은 빼고 보고서를 만들어요.', '만들기', () => act(() => api.reportGo(o.id), '보고서를 만들기 시작해요.'))
+          : actions(btn('10명 이상 답한 설문으로 만들기', ask('go'), { cls: 'ghost' })));
+      }
+      return [...countTable(o), dateCard(o, '기간 늘리기', today(7), '설문이 다시 열리고, 새 마감일과 링크가 메일로 가요.', '기간 늘리기', '설문을 다시 열었어요.'),
+        go, form(linkBox('교회 화면', SITE + '/c/#' + o.token))];
+    }
+
+    function redoPart(o) {
+      return card(st.confirm === 'redo'
+        ? sure('고친 글이 모두 없어지고, 계산과 해설 초안을 처음부터 다시 만들어요.', '다시 만들기', () => act(async () => { const r = await api.reportRedo(o.id); delete kept[o.id]; return r; }, '다시 만들기를 시작해요.'))
+        : actions(btn('다시 만들기', ask('redo'), { cls: 'ghost' })));
+    }
+
+    function download(o) {
+      run(async () => {
+        const p = await api.reportPdf(o.id);
+        const raw = atob(p.pdf), bytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        const a = el('a', { href: url, download: Csv.safe('리포트-' + o.church) + '.pdf', hidden: true });
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        if (p.fresh === false) toast('고치기 전 글로 만든 PDF예요.');
+      });
+    }
+
+    function editField(o, f, flags) {
+      const [id, name, max] = f, r = o.result;
+      const fid = 'rp-' + id.replace(/\./g, '-');
+      const server = String(r.texts[id] || '');
+      const k = kept[o.id];
+      const inp = el(max <= 30 ? 'input' : 'textarea', Object.assign({ class: 'field' + (max <= 30 ? '' : ' pv-text'), id: fid, disabled: pending(o, 'mail_send') }, max <= 30 ? { type: 'text' } : { rows: '3' }));
+      inp.value = k && id in k.texts ? k.texts[id] : server;
+      const count = el('p', null);
+      const paint = () => { const n = inp.value.length; count.className = n > max ? 'aa-err' : 'hint'; count.textContent = n + ' / ' + max + '자'; };
+      paint();
+      inp.addEventListener('input', () => {
+        const cur = kept[o.id] || (kept[o.id] = { rev: r.rev, texts: {} });
+        if (inp.value === server) delete cur.texts[id]; else cur.texts[id] = inp.value;
+        if (!Object.keys(cur.texts).length) delete kept[o.id];
+        paint();
+        if (live) live();
+      });
+      return [el('label', { class: 'f', for: fid }, name), inp, count, ...flags.filter(x => x.id === id).map(x => el('p', { class: 'aa-err' }, x.kind + ': ' + x.note))];
+    }
+
+    function resultPart(o) {
+      const r = o.result;
+      if (!r) return [card(msg('해설이 아직 없어요.'))];
+      const sending = pending(o, 'mail_send'), current = r.pdf_rev === r.rev;
+      const fields = (r.stats && r.stats.fields) || [], flags = r.flags || [];
+      const out = [form(h2('PDF'), msg((r.pages || 0) + '쪽. ' + (current ? '지금 저장된 글로 만들었어요.' : '고친 글로 다시 만드는 중이에요. 잠시 뒤 새로 고침을 눌러 주세요.')),
+        actions(btn('PDF 받기', () => download(o))))];
+
+      const ids = new Set(fields.map(f => f[0])), top = flags.filter(f => !f.id || !ids.has(f.id));
+      out.push(flags.length ? el('p', { class: 'aa-sum' }, '자동 검사에서 확인할 것 ' + flags.length + '개') : hint('자동 검사에 걸린 것이 없어요.'));
+      if (top.length) out.push(el('div', { class: 'card st-note bad' }, ...top.map(f => msg(f.kind + ': ' + f.note))));
+
+      out.push(hint('칸을 비우면 보고서에서 그 줄이 빠져요. 검사 결과는 마지막으로 저장한 글 기준이에요.'));
+      const groupOf = f => { const g = f[0].split('.')[0]; return GROUPS.some(x => x[0] === g) ? g : 'etc'; };
+      GROUPS.forEach(([g, name]) => {
+        const list = fields.filter(f => groupOf(f) === g);
+        if (list.length) out.push(form(h2(name), ...list.flatMap(f => editField(o, f, flags))));
+      });
+
+      const k = kept[o.id];
+      if ((k && k.rev !== r.rev) || st.err.includes(CONFLICT)) {
+        out.push(el('p', { class: 'aa-err', role: 'alert' }, CONFLICT + '. 내가 고친 글을 따로 적어 두고 서버 글을 다시 받아 주세요.'),
+          actions(btn('고친 글 버리고 다시 받기', () => { delete kept[o.id]; act(() => api.reportGet(o.id)); }, { cls: 'ghost' })));
+      }
+
+      const note = el('p', { class: 'bk-save-note', role: 'status' });
+      const save = btn('저장', () => {
+        const cur = kept[o.id];
+        if (!cur) return;
+        const texts = Object.assign({}, r.texts);
+        Object.keys(cur.texts).forEach(id => { texts[id] = cur.texts[id].trim(); });
+        act(async () => { const x = await api.reportTexts(o.id, cur.rev, texts); delete kept[o.id]; return x; }, '저장했어요. PDF는 일꾼이 다시 만들어요.');
+      });
+      save.classList.remove('small');
+      out.push(el('div', { class: 'bk-dock' }, el('div', { class: 'bk-savebar' }, note, save)));
+      if (o.status === 'draft' && !o.purged && !sending) out.push(redoPart(o));
+
+      // 보내기
+      const label = o.status === 'sent' ? '다시 보내기' : '보내기';
+      const check = el('input', { type: 'checkbox' });
+      check.checked = !!st.form.read;
+      const why = el('p', { class: 'hint' });
+      const reason = () => sending ? '보낼 준비를 했어요. 일꾼이 메일을 보내요.' : !o.email ? '담당자 이메일이 없어요.' : kept[o.id] ? '고친 글을 먼저 저장해 주세요.'
+        : !current ? 'PDF가 다 만들어진 뒤에 보낼 수 있어요.' : !st.form.read ? '끝까지 읽었다고 체크해 주세요.' : '';
+      const send = btn(label, ask('send'));
+      const box = st.confirm === 'send' && !reason()
+        ? sure(o.email + '로 PDF를 메일로 보내요.', '메일 보내기', () => {
+          if (reason()) { st.confirm = null; return redraw(); }
+          act(async () => { const x = await api.reportSend(o.id, true); st.form.read = false; return x; }, '보낼 준비를 했어요. 일꾼이 메일을 보내요.');
+        })
+        : null;
+      const foot = box || actions(send);
+      check.addEventListener('change', () => { st.form.read = check.checked; live(); });
+      live = () => {
+        const dirty = !!kept[o.id];
+        note.classList.toggle('warn', dirty);
+        note.textContent = dirty ? '저장하지 않은 글이 있어요.' : sending ? '보내는 중이라 고칠 수 없어요.' : '저장하면 일꾼이 PDF를 다시 만들어요.';
+        save.disabled = !dirty || sending || st.busy;
+        const t = reason();
+        send.disabled = !!t || st.busy;
+        why.textContent = t; why.hidden = !t;
+        if (t && box && box.isConnected) { st.confirm = null; box.replaceWith(actions(send)); }
+      };
+      live();
+      const sendCard = form(h2(label), o.status === 'sent' ? msg(md(o.sent) + '에 보냈어요.') : null,
+        el('label', { class: 'check' }, check, '끝까지 읽었습니다'), foot, why);
+      return { edit: out, send: sendCard };
+    }
+
+    // ---- 이름 없는 응답 ----
+    function answerText(q, v) {
+      if (v === undefined || v === null || v === '') return '답하지 않음';
+      const opt = i => (q.opts || [])[i];
+      if (q.type === 'one') return opt(v);
+      if (q.type === 'many') return v.map(opt).join(', ');
+      if (q.type === 'scale') return v + '점';
+      if (q.type === 'grid') return q.rows.map((r, j) => r + ': ' + v[j] + '점').join('\n');
+      if (q.type === 'need') return q.rows.map((r, j) => r + ': 지금 ' + v[j][0] + '점, 필요 ' + v[j][1] + '점').join('\n');
+      return String(v);
+    }
+    function rowsPart(o) {
+      if (!o.closed) return null;
+      if (o.purged) return hint('응답은 30일이 지나 지웠어요.');
+      const out = [h2('응답 한 건씩 보기'), hint('이름이 없는 답이에요. 복사나 저장 기능은 두지 않아요. 볼 때마다 운영 기록에 남아요.'),
+        actions(...(o.surveys || []).map(s => {
+          const b = btn(kindName(o, s.kind) + ' ' + s.n + '명', () => run(async () => {
+            const x = await api.reportRows(s.id);
+            st.rows = { id: s.id, questions: x.questions || [], rows: x.rows || [], i: 0 };
+          }), { cls: 'ghost' });
+          b.setAttribute('aria-pressed', String(!!st.rows && st.rows.id === s.id));
+          return b;
+        }))];
+      const w = st.rows;
+      if (w) {
+        const close = btn('닫기', () => { st.rows = null; redraw(); }, { cls: 'ghost' });
+        if (!w.rows.length) out.push(msg('답이 없어요.'), actions(close));
+        else {
+          const a = w.rows[w.i];
+          out.push(lab((w.i + 1) + ' / ' + w.rows.length + '번째 답'), actions(
+            btn('이전', () => { w.i--; redraw(); }, { cls: 'ghost', off: w.i === 0 }),
+            btn('다음', () => { w.i++; redraw(); }, { cls: 'ghost', off: w.i === w.rows.length - 1 }), close),
+          ...w.questions.map(q => el('div', null, lab(q.title), el('p', { class: 'fb-text' }, answerText(q, a[q.id])))));
+        }
+      }
+      return form(...out);
+    }
+
+    function dangerPart(o) {
+      const canCancel = !['new', 'rejected', 'cancelled', 'sent'].includes(o.status);
+      const canDelete = !['open', 'closed'].includes(o.status);
+      const kids = [];
+      if (st.confirm === 'cancel') {
+        kids.push(sure('취소하면 이 의뢰는 끝나요. 설문과 교회 화면이 닫히고, 메일은 가지 않아요.', '취소하기',
+          () => act(async () => { const r = await api.reportCancel(o.id); delete kept[o.id]; return r; }, '취소했어요.')));
+      } else if (st.confirm === 'delete') {
+        const id = 'rp-del';
+        const inp = el('input', { class: 'field', type: 'text', id, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+        inp.value = st.form.del || '';
+        const same = () => inp.value.trim() === String(o.church).trim();
+        const go = btn('삭제', () => {
+          if (!same()) return;
+          run(async () => {
+            await api.reportDelete(o.id, inp.value.trim());
+            delete kept[o.id];
+            st.view = 'list'; st.cur = null; fresh(); window.scrollTo(0, 0);
+            toast('삭제했어요.');
+            st.list = Object.assign({}, st.list, { items: st.list.items.filter(x => x.id !== o.id) });
+            st.list = await api.reportList();
+          });
+        }, { cls: 'warn', off: !same() });
+        inp.addEventListener('input', () => { st.form.del = inp.value; go.disabled = !same() || st.busy; });
+        kids.push(msg('의뢰, 설문, 응답, 보고서가 모두 지워져요. 되돌릴 수 없어요.'), el('label', { class: 'f', for: id }, '지우려면 교회 이름을 그대로 써 주세요'),
+          el('p', { class: 'ac-mono' }, o.church), inp, actions(go, back()));
+      } else {
+        kids.push(actions(canCancel ? btn('의뢰 취소', ask('cancel'), { cls: 'ghost warn' }) : null,
+          canDelete ? btn('삭제', () => { delete st.form.del; ask('delete')(); }, { cls: 'ghost warn' }) : null));
+        if (!canDelete) kids.push(hint('설문을 하는 동안과 만드는 동안에는 지울 수 없어요. 먼저 취소해 주세요.'));
+      }
+      return card(el('div', { class: 'ac-danger' }, ...kids));
+    }
+
+    function detailView() {
+      const o = st.cur;
+      const out = [el('button', { class: 'link', type: 'button', onclick: () => toList(true) }, '목록으로'),
+        el('div', { class: 'aa-head' }, el('h1', null, o.church), pill(o)),
+        el('p', { class: 'aa-sum' }, product(o) + ', 의뢰 ' + o.no + '번, ' + md(o.created) + '에 들어옴'),
+        actions(btn('새로 고침', () => act(() => api.reportGet(o.id)), { cls: 'ghost' }))];
+      if (st.err) out.push(el('p', { class: 'aa-err', role: 'alert' }, st.err));
+      out.push(jobBox(o), info(o));
+      if (o.status === 'new') out.push(...newPart(o));
+      else if (o.status === 'accepted') out.push(...acceptedPart(o));
+      else if (o.status === 'open') out.push(...openPart(o));
+      else if (o.status === 'few') out.push(...fewPart(o), rowsPart(o));
+      else if (o.status === 'closed') {
+        out.push(card(msg('만드는 중이에요. 계산, 해설 초안, PDF가 다 되면 초안 완성 메일이 와요.')), !o.job && !o.purged ? redoPart(o) : null, rowsPart(o));
+      } else if (o.status === 'draft' || o.status === 'sent') {
+        const r = resultPart(o);
+        if (Array.isArray(r)) out.push(...r, rowsPart(o));
+        else out.push(...r.edit, rowsPart(o), r.send);
+      } else out.push(rowsPart(o));
+      out.push(dangerPart(o));
+      return out.filter(x => x != null);
+    }
+
+    // ---- 의뢰 직접 넣기 ----
+    function addView() {
+      const f = st.form;
+      if (!f.product) { f.product = 'dept'; f.audience = 'youth'; }
+      const select = (label, key, opts) => {
+        const id = 'rp-f-' + key;
+        const s = el('select', { class: 'field', id }, ...opts.map(([v, t]) => el('option', { value: v }, t)));
+        s.value = f[key];
+        s.addEventListener('change', () => { f[key] = s.value; redraw(); });
+        return [el('label', { class: 'f', for: id }, label), s];
+      };
+      const num = (label, key) => field(label, key, { type: 'number', min: '10', max: '5000' });
+      const counts = f.product === 'all' ? [['교인 전체 인원', 'A'], ['섬기는 사람 인원', 'B'], ['새가족 인원', 'C']] : [['답할 사람 수', f.product]];
+      const lecture = el('input', { type: 'checkbox' });
+      lecture.checked = !!f.lecture;
+      lecture.addEventListener('change', () => { f.lecture = lecture.checked; });
+      function submit() {
+        const val = k => String(f[k] || '').trim();
+        const dept = f.product === 'dept';
+        const expected = {};
+        let ok = !!val('church') && EMAIL.test(val('email')) && (!dept || !!f.audience) && (!dept || f.audience === 'church' || !!val('dept'));
+        counts.forEach(([, k]) => { const n = Number(val('n' + k)); if (!Number.isInteger(n) || n < 10 || n > 5000) ok = false; expected[k] = n; });
+        if (!ok) { st.err = '교회 이름, 이메일, 대상 인원(10명 이상)을 확인해 주세요.'; toast(st.err); return redraw(); }
+        const p = { church: val('church'), name: val('name'), email: val('email'), phone: val('phone'), product: f.product, audience: dept ? f.audience : '',
+          dept: dept && f.audience !== 'church' ? val('dept') : '', expected, want: val('want'), memo: val('memo'), lecture: !!f.lecture };
+        run(async () => {
+          const o = await api.reportAdd(p);
+          fresh(); st.cur = o; st.view = 'detail'; window.scrollTo(0, 0);
+          toast('의뢰를 넣었어요.');
+          try { st.cur = await api.reportGet(o.id); } catch (e) { st.err = '바뀐 내용을 다시 받지 못했어요. 새로 고침을 눌러 주세요.'; }
+        });
+      }
+      return [el('button', { class: 'link', type: 'button', onclick: () => toList(false) }, '목록으로'), el('h1', null, '의뢰 직접 넣기'),
+        st.err ? el('p', { class: 'aa-err', role: 'alert' }, st.err) : null,
+        form(...field('교회 이름', 'church', { type: 'text', maxlength: '40', autocomplete: 'off' }),
+          ...field('담당자 이름', 'name', { type: 'text', maxlength: '40', autocomplete: 'off' }),
+          ...field('담당자 이메일', 'email', { type: 'email', maxlength: '120', autocomplete: 'off' }),
+          ...field('전화번호', 'phone', { type: 'tel', maxlength: '30', autocomplete: 'off' }),
+          ...select('상품', 'product', [['dept', '부서 리포트'], ['A', '교인 전체'], ['B', '섬기는 사람'], ['C', '새가족'], ['all', '교회 종합']]),
+          ...(f.product === 'dept' ? select('어떤 부서', 'audience', [['youth', '청소년부'], ['young', '청년부'], ['adult', '장년부서'], ['church', '작은 교회 전체']]) : []),
+          ...(f.product === 'dept' && f.audience !== 'church' ? field('부서 이름', 'dept', { type: 'text', maxlength: '30', autocomplete: 'off' }) : []),
+          ...counts.flatMap(([label, k]) => num(label, 'n' + k)),
+          ...field('원하는 날', 'want', { type: 'date' }),
+          ...field('메모', 'memo', { rows: '4', maxlength: '1000' }),
+          el('label', { class: 'check' }, lecture, '해설 강의를 원해요'),
+          hint('금액은 다음 화면에서 수락할 때 정해요. 시범이면 0원으로 적어 주세요.'),
+          actions(btn('넣기', submit), btn('그만두기', () => toList(false), { cls: 'ghost' })))].filter(x => x != null);
+    }
+
+    // ---- 설정 ----
+    function settingView() {
+      const s = st.setting || {};
+      const set = (key, value, done) => run(async () => {
+        st.setting = await api.reportSettingSet(key, value);
+        st.confirm = null; delete st.form[key];
+        if (key === 'accepting') st.list = Object.assign({}, st.list, { accepting: st.setting.accepting === 'on' });
+        toast(done || '저장했어요.');
+      });
+      const on = s.accepting === 'on';
+      const opt = (v, t) => el('button', { class: 'sw-opt', type: 'button', disabled: st.busy, 'aria-pressed': String((v === 'on') === on),
+        onclick: () => { st.confirm = (v === 'on') === on ? null : 'accepting:' + v; redraw(); } }, t);
+      const want = st.confirm === 'accepting:on' ? 'on' : st.confirm === 'accepting:off' ? 'off' : '';
+      return [el('button', { class: 'link', type: 'button', onclick: () => toList(true) }, '목록으로'), el('h1', null, '리포트 설정'),
+        st.err ? el('p', { class: 'aa-err', role: 'alert' }, st.err) : null,
+        form(h2('의뢰 받기'), el('div', { class: 'sw-seg eq', role: 'group', 'aria-label': '의뢰 받기' }, opt('off', '받지 않기'), opt('on', '받기')),
+          want ? sure(want === 'on' ? '켜면 koinobia.com에서 누구나 리포트를 의뢰할 수 있어요.' : '끄면 새 의뢰를 받지 않아요. 진행 중인 의뢰는 그대로예요.', '바꾸기', () => set('accepting', want)) : null),
+        form(h2('입금 안내'), ...field('계좌', 'bank', { rows: '3', maxlength: '300', placeholder: '은행 이름, 계좌 번호, 예금주' }, s.bank),
+          hint('수락 메일과 교회 화면에 그대로 보여요.'), actions(btn('저장', () => set('bank', st.form.bank.trim())))),
+        form(h2('답장 받을 주소'), ...field('이메일', 'reply_to', { type: 'email', maxlength: '120', autocomplete: 'off' }, s.reply_to),
+          hint('교회에 가는 메일에 답장하면 이 주소로 와요. 비우면 메일을 보낸 지메일로 와요.'), actions(btn('저장', () => {
+            const v = st.form.reply_to.trim();
+            if (v && !EMAIL.test(v)) { st.err = '이메일 주소를 다시 확인해 주세요.'; toast(st.err); return redraw(); }
+            set('reply_to', v);
+          })))].filter(x => x != null);
+    }
+
+    function build() {
+      if (st.view === 'detail' && st.cur) return detailView();
+      if (st.view === 'add') return addView();
+      if (st.view === 'setting') return settingView();
+      return listView();
+    }
+    redraw();
+    return sec;
+  }
+  window.Views = Object.assign(window.Views || {}, { report: { render } });
+})();
