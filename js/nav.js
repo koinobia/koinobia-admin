@@ -75,7 +75,7 @@
 
   // ---- PC 왼쪽 메뉴 ----
   function side(cur, badge, me) {
-    const kids = [el('a', { class: 'nv-logo', href: '#/today' }, el('img', { src: 'img/koinobia-logo.svg', alt: '코이노비아' }), el('span', { class: 'own-tag' }, '운영'))];
+    const kids = [el('a', { class: 'nv-logo', href: '#/today' }, el('img', { src: 'img/koinobia-wordmark.svg', alt: '코이노비아' }), el('span', { class: 'own-tag' }, '운영'))];
     GROUPS.forEach(g => {
       const list = el('div', { class: 'nv-list' }, ...g.items.map(([k, name]) =>
         el('a', { class: 'nv-it', href: '#/' + k, 'aria-current': k === cur ? 'page' : null }, icon(k), el('span', { class: 'nv-t' }, name), badgeEl(badge(k)))));
@@ -90,7 +90,7 @@
     const g = groupOf(cur);
     const crumb = cur === 'more' ? [el('b', null, '더 보기')] : g.items.length > 1 ? [el('span', null, g.name), icon('chev', 'nv-sep'), el('b', null, nameOf(cur))] : [el('b', null, nameOf(cur))];
     return el('div', { class: 'nv-bar' },
-      el('a', { class: 'nv-logo nv-m', href: '#/today' }, el('img', { src: 'img/koinobia-logo.svg', alt: '코이노비아' }), el('span', { class: 'own-tag' }, '운영')),
+      el('a', { class: 'nv-logo nv-m', href: '#/today' }, el('img', { src: 'img/koinobia-wordmark.svg', alt: '코이노비아' }), el('span', { class: 'own-tag' }, '운영')),
       el('p', { class: 'nv-crumb nv-pc' }, ...crumb),
       el('button', { class: 'nv-find nv-pc', type: 'button', onclick: openFind, 'aria-haspopup': 'dialog' }, icon('search'), el('span', null, '메뉴, 계정, 교회 찾기'), el('kbd', null, 'Ctrl K')),
       el('button', { class: 'nv-findbtn nv-m', type: 'button', onclick: openFind, 'aria-haspopup': 'dialog', 'aria-label': '찾기' }, icon('search')));
