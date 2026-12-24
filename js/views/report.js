@@ -249,7 +249,8 @@
           ? sure(o.church_ok ? '입금을 확인하면 바로 설문이 열리고 담당자에게 링크를 메일로 보내요.' : '입금을 확인한 것으로 적어요. 교회가 문항을 확인하면 설문이 열려요.', '확인했어요', () => act(() => api.reportPaid(o.id, true), '입금을 확인했어요.'))
           : actions(btn('입금 확인', ask('paid'))));
       } else money.push(msg(md(o.paid) + '에 입금을 확인했어요.'), actions(btn('입금 확인 취소', () => act(() => api.reportPaid(o.id, false), '입금 확인을 취소했어요.'), { cls: 'ghost' })));
-      const church = [h2('교회 확인'), msg(o.church_ok ? md(o.church_ok) + '에 교회가 문항을 확인했어요.' : '교회가 아직 확인하지 않았어요.')];
+      const church = [h2('교회 확인'), msg(o.church_ok ? md(o.church_ok) + '에 교회가 문항을 확인했어요.' : '교회가 아직 확인하지 않았어요.'),
+        msg(o.slip ? '응답은 QR 쪽지로 받아요. 한 사람에 한 장씩 나눠 줘요.' : '응답은 링크 하나로 받아요.')];
       if (o.church_note) church.push(lab(o.church_ok ? '전에 적은 고칠 곳' : '교회가 적은 고칠 곳'), el('p', { class: 'fb-text' }, o.church_note));
       church.push(linkBox('교회 화면', SITE + '/c/#' + o.token));
       const qs = form(h2('문항 글'), hint('글만 고칠 수 있어요. 문항 수, 보기 수, 차례는 바꿀 수 없어요. 저장하면 교회 확인이 풀리고, 다시 확인해 달라는 메일이 가요.'),
@@ -276,7 +277,8 @@
 
     function openPart(o) {
       return [...countTable(o),
-        form(...(o.surveys || []).map(s => (o.links && o.links[s.kind] ? linkBox(kindName(o, s.kind) + ' 설문', SITE + '/s/#' + o.links[s.kind]) : null)), linkBox('교회 화면', SITE + '/c/#' + o.token)),
+        form(...(o.slip ? [msg('QR 쪽지로 받는 설문이에요. 담당자가 교회 화면에서 쪽지를 인쇄해 한 사람에 한 장씩 나눠 줘요.')]
+          : (o.surveys || []).map(s => (o.links && o.links[s.kind] ? linkBox(kindName(o, s.kind) + ' 설문', SITE + '/s/#' + o.links[s.kind]) : null))), linkBox('교회 화면', SITE + '/c/#' + o.token)),
         dateCard(o, null, o.close_on, '고른 날 밤 12시에 닫혀요.', '마감일 바꾸기', '마감일을 바꿨어요. 담당자에게 메일로 알려요.'),
         card(st.confirm === 'close'
           ? sure('지금 닫으면 더 답할 수 없어요. 10명보다 적게 답한 설문이 있으면 응답 부족으로 멈춰요.', '닫기 확정', () => act(() => api.reportClose(o.id), '설문을 닫았어요.'))
