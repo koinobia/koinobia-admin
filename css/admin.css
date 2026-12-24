@@ -955,3 +955,8 @@ textarea.field.nq-body { min-height: 6.5em; resize: vertical; line-height: 1.6; 
 .rp-sec .msg:not(.us-empty) { margin: 0; }
 .rp-sec .card > .msg + *, .rp-sec .card > * + .actions { margin-top: .6em; }
 .rp-sec .card > .ac-danger { border-top: 0; padding-top: 0; }
+/* 리포트 목록: 건수 줄과 안내 줄은 한 묶음으로 붙이고, 단추 줄과 카드는 고르게 띄운다 */
+.rp-sec > .aa-sum:has(+ .hint) { margin-bottom: 4px; }
+.rp-sec > .aa-sum + .hint { margin-top: 0; }
+.rp-sec > .hint + .fb-bar { margin-top: 14px; }
+.rp-sec > .fb-bar + .actions + .nw-cards, .rp-sec > .fb-bar + .actions + .card { margin-top: 14px; }
