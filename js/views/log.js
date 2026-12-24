@@ -12,13 +12,15 @@
     admin_set: '교회 관리자 정함', admin_unset: '교회 관리자 해제', app_admin_add: '운영자 넣음', app_admin_remove: '운영자 뺌',
     'word-add': '나쁜 말 추가', 'word-remove': '나쁜 말 삭제', 'word-restore': '나쁜 말 복원', feature: '기능 전환',
     'notice-add': '공지 올림', 'notice-edit': '공지 수정', 'notice-end': '공지 내림', 'notice-delete': '공지 삭제',
-    'inquiry-reply': '문의 답함', 'inquiry-close': '문의 닫음', 'inquiry-reopen': '문의 다시 엶', 'version-set': '업데이트 기준 바꿈'
+    'inquiry-reply': '문의 답함', 'inquiry-close': '문의 닫음', 'inquiry-reopen': '문의 다시 엶', 'version-set': '업데이트 기준 바꿈',
+    report_add: '리포트 의뢰 넣음', report_accept: '리포트 수락', report_reject: '리포트 거절', report_paid: '리포트 입금 확인', report_close: '리포트 설문 닫음', report_send: '리포트 보냄', report_cancel: '리포트 취소', report_delete: '리포트 삭제', report_rows: '리포트 응답 봄', report_setting: '리포트 설정 바꿈'
   };
   // 종류 단추: 누르면 그 이름 묶음으로 서버에서 다시 받는다
   const KINDS = [
     ['', '전체', null],
     ['account', '계정', ['account_delete', 'account_suspend', 'account_unsuspend', 'admin_set', 'admin_unset', 'app_admin_add', 'app_admin_remove']],
     ['church', '교회', ['church-create', 'church-rename', 'church-state', 'church-plan', 'church-delete', 'code-add', 'code-stop', 'code-open', 'invite', 'apply-delete']],
+    ['report', '리포트', ['report_add', 'report_accept', 'report_reject', 'report_paid', 'report_close', 'report_send', 'report_cancel', 'report_delete', 'report_rows', 'report_setting']],
     ['community', '공동체', ['member_remove', 'report_done']],
     ['setting', '설정', ['setting', 'usage-collect-log', 'feature', 'word-add', 'word-remove', 'word-restore']],
     ['news', '소식', ['news-save', 'news-delete']],
@@ -58,6 +60,9 @@
       const x = String(t || '');
       if (!x) return '';
       let m;
+      if (action === 'report_rows') return { A: '교인 전체', B: '섬기는 사람', C: '새가족', dept: '부서' }[x] || x;
+      if (action === 'report_setting') return { accepting: '의뢰 받기', bank: '입금 안내', reply_to: '답장 받을 주소' }[x] || x;
+      if (/^report_/.test(action)) return '의뢰 ' + x + '번';
       if (action === 'account_suspend' && (m = /^days=(\d+),reason=(\w+)$/.exec(x))) return m[1] + '일, ' + (REASON[m[2]] || m[2]);
       if (action === 'feature' && (m = /^(\w+):(\w+)=(\w+)$/.exec(x))) return (APPS[m[1]] || m[1]) + ' ' + (FEATURE[m[2]] || m[2]) + ' ' + PLAN_ARROW + ' ' + (SW[m[3]] || m[3]);
       if (action === 'setting' && (m = /^([^=]+)=(.*)$/.exec(x))) return (SWITCH[m[1]] || m[1]) + ' ' + PLAN_ARROW + ' ' + (SW[m[2]] || m[2]);

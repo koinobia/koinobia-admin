@@ -38,6 +38,8 @@
 
 **교재(디다코 서버 005·007·034)**: 새 SQL은 없어요. 교재 메뉴는 디다코가 이미 서버에 둔 함수를 써요. 처음에는 교재 메뉴 맨 아래 [교재 파일 올리기]로 교재 파일(`<id>.book.json`)을 올려 서버 판으로 맞춰요(순서는 디다코 저장소 `docs/setup.md` 3-25). 화면만 보려면 `?demo`(`?demo&no034`는 서버 SQL이 없는 모양).
 
+**코이노비아 리포트([리포트] 메뉴)**: ① koinobia-report 저장소의 `supabase/001_report.sql`, 이어서 `002_report_templates.sql`을 Supabase 콘솔 SQL Editor에 통째로 붙여 넣고 Run 해요(코이데 056까지 먼저 있어야 해요. 여러 번 돌려도 돼요). ② SQL Editor에서 `select public.report_worker_key_new();`를 돌려 나온 열쇠를 koinobia-report의 GitHub Settings > Secrets and variables > Actions에 `REPORT_WORKER_KEY`로 넣어요(한 번만 보여요. 채팅이나 파일에 적지 않아요). `ANTHROPIC_API_KEY`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`도 같은 곳에 넣고, Variables에 `WORKER_ON`을 `on`으로 넣어요. ③ 이 사이트 [리포트] > 설정에서 입금 안내를 적고, 준비가 되면 '의뢰 받기'를 켜요. SQL을 넣기 전에는 메뉴가 "리포트 서버 SQL이 아직 없어요"를 보여요. 화면만 보려면 `?demo`(`?demo&noreport`는 SQL이 없는 모양).
+
 화면만 먼저 보려면 (`?demo&no041`은 041이 없는 모양) `?demo`, `?demo=out`, `?demo=notadmin`, `?demo=error`(소식은 `?demo&no045`가 045 없는 모양, `?demo&no046`이 045만 있는 모양)를 붙여 연다(서버 없이 가짜 응답).
 
 내 컴퓨터에서 진짜 로그인을 시험하려면 3번처럼 `http://localhost:8123/**`를 잠깐 더했다가 끝나면 지운다.
