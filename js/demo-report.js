@@ -40,7 +40,7 @@
   const items = mode === 'empty' ? [] : (() => {
     const all = { product: 'all', audience: '', dept: '', price: 29900, expected: { A: 90, B: 30, C: 15 } };
     const o9 = order(9, '새벽별교회', 'new', { audience: 'young', dept: '청년부', expected: { dept: 45 }, job: null });
-    const o8 = order(8, '언덕교회', 'accepted', Object.assign({}, all, { church_note: '반 모임 대신 구역 모임이라고 써 주세요.', memo: '봄에 결과를 나누고 싶습니다.', lecture: true }));
+    const o8 = order(8, '언덕교회', 'accepted', Object.assign({}, all, { church_note: '반 모임 대신 구역 모임이라고 써 주세요.', memo: '봄에 결과를 나누고 싶습니다.', lecture: true, slip: true }));
     makeSurveys(o8);
     const o7 = order(7, '시냇가교회', 'open', { price: 0, paid: iso(9), church_ok: iso(9), opened: iso(9), close_on: kday(5) });
     makeSurveys(o7, { dept: 18 });
