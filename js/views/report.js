@@ -413,8 +413,12 @@
       if (q.type === 'one') return opt(v);
       if (q.type === 'many') return v.map(opt).join(', ');
       if (q.type === 'scale') return v + '점';
-      if (q.type === 'grid') return q.rows.map((r, j) => r + ': ' + v[j] + '점').join('\n');
-      if (q.type === 'need') return q.rows.map((r, j) => r + ': 지금 ' + v[j][0] + '점, 필요 ' + v[j][1] + '점').join('\n');
+      if (q.type === 'grid') return q.rows.map((r, j) => r + ': ' + (v[j] === 0 && q.na ? q.na : v[j] + '점')).join('\n');
+      // 양 끝 말이 4개면 새 문항(지금, 배우고 싶음), 2개면 예전 문항(지금, 필요)
+      if (q.type === 'need') {
+        const want = (q.ends || []).length > 2 ? '배우고 싶음' : '필요';
+        return q.rows.map((r, j) => r + ': 지금 ' + v[j][0] + '점, ' + want + ' ' + v[j][1] + '점').join('\n');
+      }
       return String(v);
     }
     function rowsPart(o) {
