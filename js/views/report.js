@@ -29,6 +29,12 @@
   const won = n => (Number(n) || 0).toLocaleString('ko-KR') + '원';
   const product = o => (o.product === 'dept' ? '부서 리포트 (' + (o.dept || '부서') + ')' : PRODUCT[o.product] || o.product);
   const kindName = (o, k) => (k === 'dept' ? o.dept || '부서' : PRODUCT[k] || k);
+  // 수락할 때 고르는 교회 번호
+  function churchLabel(c) {
+    const t = Date.parse(c.last || ''), d = isNaN(t) ? null : kst(t);
+    return c.code + ' ' + c.name + (c.dept ? ' ' + c.dept : '') + (d ? ', ' + d.getUTCFullYear() + '년 ' + (d.getUTCMonth() + 1) + '월에 의뢰' : '') + (c.same ? ' (이름이나 이메일이 같음)' : '');
+  }
+  const ro = n => (/[036]$/.test(String(n)) ? '으로' : '로');   // 번호 뒤 조사
   const ended = o => ['sent', 'rejected', 'cancelled'].includes(o.status) && !(o.status === 'sent' && o.job);
   const pending = (o, kind) => !!o.job && o.job.kind === kind && o.job.state !== 'fail';
   const failed = o => !!o.job && o.job.state === 'fail' && o.status !== 'rejected' && o.status !== 'cancelled';
@@ -194,19 +200,44 @@
         return String(st.form.price).trim() !== '' && Number.isInteger(p) && p >= 0 && p <= 10000000 && Number.isInteger(n) && n >= 3 && n <= 60 ? { p, n } : null;
       };
       const v = vals();
+      // 예전 서버는 churches를 주지 않는다. 그때는 칸을 그리지 않고 교회를 보내지 않는다
+      const churches = Array.isArray(o.churches) ? o.churches : null;
+      let pickBox = [], pick = null;
+      if (churches && churches.length) {
+        const same = churches.some(c => c.same);
+        const opts = [...(same ? [['', '골라 주세요']] : []), ['new', '새 교회'], ...churches.map(c => [c.id, churchLabel(c)])];
+        if (!opts.some(x => x[0] === st.form.churchNo)) st.form.churchNo = opts[0][0];
+        pick = el('select', { class: 'field', id: 'rp-f-churchNo' }, ...opts.map(([val, t]) => el('option', { value: val }, t)));
+        pick.value = st.form.churchNo;
+        pick.addEventListener('change', () => { st.form.churchNo = pick.value; });
+        pickBox = [el('label', { class: 'f', for: 'rp-f-churchNo' }, '교회 번호'), pick, hint('전에 의뢰한 교회면 골라 주세요. 이름이 같아도 다른 교회일 수 있어요.')];
+      }
+      const chosen = () => (!churches ? undefined : !pick || st.form.churchNo === 'new' ? null : st.form.churchNo);
+      const numberText = () => {
+        const id = chosen();
+        if (id === undefined) return '';
+        if (id === null) return '새 교회 번호를 만들고, ';
+        const c = churches.find(x => x.id === id);
+        return c.code + '-' + c.next + ro(c.next) + ' 번호를 붙이고, ';
+      };
       const choose = () => actions(btn('수락', () => {
         if (!vals()) { st.err = '금액과 응답 기간을 다시 확인해 주세요.'; toast(st.err); return redraw(); }
+        if (chosen() === '') { st.err = '교회 번호를 골라 주세요.'; toast(st.err); return redraw(); }
+        st.err = '';
         ask('accept')();
       }), btn('거절', ask('reject'), { cls: 'ghost warn' }));
       let foot;
-      if (st.confirm === 'accept' && v) {
-        foot = sure(won(v.p) + ', ' + v.n + '일로 수락해요. 기본 문항을 만들고 담당자에게 안내 메일을 보내요.', '수락하기', () => act(() => api.reportAccept(o.id, v.p, v.n), '수락했어요.'));
+      if (st.confirm === 'accept' && v && chosen() !== '') {
+        const church = chosen();
+        foot = sure(won(v.p) + ', ' + v.n + '일로 수락해요. ' + numberText() + '기본 문항을 만들어 담당자에게 안내 메일을 보내요.', '수락하기', () => act(() => api.reportAccept(o.id, v.p, v.n, church), '수락했어요.'));
         // 값을 다시 고치면 확인 상자를 거둔다(치던 칸은 그대로 두려고 다시 그리지 않는다)
-        [price[1], days[1]].forEach(i => i.addEventListener('input', () => { st.confirm = null; if (foot.isConnected) foot.replaceWith(foot = choose()); }));
+        const drop = () => { st.confirm = null; if (foot.isConnected) foot.replaceWith(foot = choose()); };
+        [price[1], days[1]].forEach(i => i.addEventListener('input', drop));
+        if (pick) pick.addEventListener('change', drop);
       } else if (st.confirm === 'reject') {
         foot = sure('거절하면 이 의뢰는 끝나요. 거절 메일은 가지 않으니 담당자께 따로 알려 주세요.', '거절하기', () => act(() => api.reportReject(o.id), '거절했어요.'));
       } else foot = choose();
-      return [form(h2('수락 또는 거절'), ...price, ...days, hint('시범이면 금액을 0으로 적어 주세요. 0원이면 입금 확인 없이 진행해요.'), foot)];
+      return [form(h2('수락 또는 거절'), ...price, ...days, ...pickBox, hint('시범이면 금액을 0으로 적어 주세요. 0원이면 입금 확인 없이 진행해요.'), foot)];
     }
 
     function questionPart(o, s) {
@@ -235,7 +266,7 @@
         if (blank) { st.err = '빈 칸이 있어요.'; toast(st.err); return redraw(); }
         act(async () => { const r = await api.reportQuestions(s.id, out); delete st.form[key]; return r; }, '문항을 저장했어요.');
       })));
-      const box = el('details', { class: 'aa-log', open: st.open.has(s.kind) }, el('summary', null, kindName(o, s.kind) + ' 문항 ' + qs.length + '개'), el('div', { class: 'aa-form' }, ...body));
+      const box = el('details', { class: 'aa-log', open: st.open.has(s.kind) }, el('summary', null, kindName(o, s.kind) + ' 문항 ' + qs.length + '개' + (s.ver != null ? ', ' + s.ver + '판' + (s.edited ? '(글 고침)' : '') : '')), el('div', { class: 'aa-form' }, ...body));
       box.addEventListener('toggle', () => { if (box.open) st.open.add(s.kind); else st.open.delete(s.kind); });
       return box;
     }
@@ -486,7 +517,7 @@
       const o = st.cur;
       const out = [el('button', { class: 'link', type: 'button', onclick: () => toList(true) }, '목록으로'),
         el('div', { class: 'aa-head' }, el('h1', null, o.church), pill(o)),
-        el('p', { class: 'aa-sum' }, product(o) + ', 의뢰 ' + o.no + '번, ' + md(o.created) + '에 들어옴'),
+        el('p', { class: 'aa-sum' }, product(o) + (o.code ? ', 의뢰 번호 ' + o.code : ', 의뢰 ' + o.no + '번') + ', ' + md(o.created) + '에 들어옴'),
         actions(btn('새로 고침', () => act(() => api.reportGet(o.id)), { cls: 'ghost' }))];
       if (st.err) out.push(el('p', { class: 'aa-err', role: 'alert' }, st.err));
       out.push(jobBox(o), info(o));
