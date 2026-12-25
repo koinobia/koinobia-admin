@@ -26,9 +26,9 @@
   const order = (no, church, status, extra) => Object.assign({
     id: 'demo-order-' + no, no, church, name: '담당자 ' + no, email: 'contact' + no + '@example.com', phone: '010-0000-00' + String(no).padStart(2, '0'),
     product: 'dept', audience: 'youth', dept: '고등부', expected: { dept: 24 }, want: null, memo: '', lecture: false, price: 9900, days: 14, status, token: 'demo' + no,
-    paid: null, church_ok: null, church_note: '', opened: null, close_on: null, closed: null, sent: null, purged: null, created: iso(12 - no), surveys: [], job: null
+    code: null, paid: null, church_ok: null, church_note: '', opened: null, close_on: null, closed: null, sent: null, purged: null, created: iso(12 - no), surveys: [], job: null
   }, extra);
-  const survey = (o, kind, n, skip) => ({ id: 'demo-s' + o.no + '-' + kind, kind, small: (o.expected[kind] || 0) < 30, n, skip: !!skip });
+  const survey = (o, kind, n, skip) => ({ id: 'demo-s' + o.no + '-' + kind, kind, small: (o.expected[kind] || 0) < 30, n, skip: !!skip, ver: 2, edited: false });
   const makeSurveys = (o, ns) => {
     o.surveys = kindsOf(o.product).map(k => survey(o, k, ns ? ns[k] || 0 : 0));
     o.questions = {};
@@ -57,11 +57,22 @@
     const o2 = order(2, '옹달샘교회', 'rejected', { product: 'C', audience: '', dept: '', expected: { C: 12 } });
     const o1 = order(1, '산마루교회', 'cancelled', { product: 'B', audience: '', dept: '', expected: { B: 20 } });
     makeSurveys(o1);
+    [o3, o4, o5, o6, o7, o8, o1].forEach((o, i) => { o.code = 'K00' + (i + 1) + '-1'; });
     return [o9, o8, o7, o6, o5, o4, o3, o2, o1];
   })();
 
+  // 교회 관리 번호: 수락된 의뢰에서 만들고, 새벽별교회(예전에 청년부가 의뢰)를 하나 더 둔다
+  const churches = items.filter(o => o.code).map(o => ({ id: 'demo-church-' + +o.code.slice(1, 4), no: +o.code.slice(1, 4), name: o.church, dept: o.dept, last: o.created, seq: 1, email: o.email }));
+  if (items.length) churches.push({ id: 'demo-church-8', no: 8, name: '새벽별교회', dept: '청년부', last: iso(200), seq: 1, email: 'old8@example.com' });
+  const codeOf = c => 'K' + String(c.no).padStart(3, '0');
+  const flat = v => String(v).replace(/ /g, '');
+  const churchList = o => churches
+    .map(c => ({ id: c.id, no: c.no, code: codeOf(c), name: c.name, next: c.seq + 1, last: c.last, dept: c.dept, same: flat(c.name) === flat(o.church) || String(c.email).toLowerCase() === String(o.email).toLowerCase() }))
+    .sort((x, y) => (y.same - x.same) || (y.no - x.no))
+    .map(c => { delete c.no; return c; });
+
   const row = o => { const r = copy(o); delete r.questions; delete r.result; return r; };
-  const full = o => Object.assign(row(o), {
+  const full = o => Object.assign(row(o), o.status === 'new' ? { churches: churchList(o) } : {}, {
     questions: o.questions ? copy(o.questions) : null,
     links: o.status === 'open' ? o.surveys.reduce((m, s) => { m[s.kind] = 'demo-link-' + s.id; return m; }, {}) : null,
     result: o.result ? copy(o.result) : null
@@ -126,6 +137,7 @@
       const shape = list => JSON.stringify(list.map(x => [x.id, x.type, x.max, (x.opts || []).length, (x.rows || []).length, (x.ends || []).length]));
       if (o.status !== 'accepted') throw bad('설문을 연 뒤에는 문항을 고칠 수 없어요.');
       if (shape(a.p_questions) !== shape(o.questions[s.kind])) throw bad('문항의 글만 고칠 수 있어요.');
+      if (JSON.stringify(a.p_questions) !== JSON.stringify(o.questions[s.kind])) s.edited = true;
       o.questions[s.kind] = copy(a.p_questions); o.church_ok = null; o.job = job('mail_accept');
       return full(o);
     }
@@ -152,6 +164,16 @@
       if (!(a.p_days >= 3 && a.p_days <= 60)) throw bad('응답 기간은 3일에서 60일까지예요.');
       if (!(a.p_price >= 0 && a.p_price <= 10000000)) throw bad('금액을 다시 확인해 주세요.');
       if (a.p_price > 0 && !setting.bank) throw bad('먼저 입금 안내에 계좌를 적어 주세요.');
+      let c = a.p_church == null ? null : churches.find(x => x.id === a.p_church);
+      if (a.p_church != null && !c) throw bad('고른 교회를 찾지 못했어요. 화면을 새로 열어 주세요.');
+      if (c) c.seq++;
+      else {
+        const no = churches.reduce((m, x) => Math.max(m, x.no), 0) + 1;
+        c = { id: 'demo-church-' + no, no, name: o.church, seq: 1 };
+        churches.push(c);
+      }
+      Object.assign(c, { dept: o.dept, last: o.created, email: o.email });
+      o.code = codeOf(c) + '-' + c.seq;
       makeSurveys(o);
       o.status = 'accepted'; o.price = a.p_price; o.days = a.p_days; o.paid = a.p_price === 0 ? iso(0) : null; o.job = job('mail_accept');
     } else if (fn === 'reject') {
