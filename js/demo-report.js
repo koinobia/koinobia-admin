@@ -54,7 +54,8 @@
     const o3 = order(3, '바닷길교회', 'sent', { audience: 'young', dept: '청년부', expected: { dept: 30 }, paid: iso(40), church_ok: iso(39), opened: iso(39), close_on: kday(-12), closed: iso(12), sent: iso(3) });
     makeSurveys(o3, { dept: 26 });
     o3.result = result(1);
-    const o2 = order(2, '옹달샘교회', 'rejected', { product: 'C', audience: '', dept: '', expected: { C: 12 } });
+    const o2 = order(2, '옹달샘교회', 'rejected', { product: 'C', audience: '', dept: '', expected: { C: 12 },
+      reject_note: '원하시는 날짜에 맞추어 설문을 준비하기 어렵습니다.' });
     const o1 = order(1, '산마루교회', 'cancelled', { product: 'B', audience: '', dept: '', expected: { B: 20 } });
     makeSurveys(o1);
     [o3, o4, o5, o6, o7, o8, o1].forEach((o, i) => { o.code = 'K00' + (i + 1) + '-1'; });
@@ -178,7 +179,9 @@
       o.status = 'accepted'; o.price = a.p_price; o.days = a.p_days; o.paid = a.p_price === 0 ? iso(0) : null; o.job = job('mail_accept');
     } else if (fn === 'reject') {
       if (o.status !== 'new') throw bad('이미 처리한 의뢰예요.');
-      o.status = 'rejected';
+      if (String(a.p_note || '').length > 300) throw bad('거절 까닭은 300자까지예요.');
+      if (a.p_mail && !o.email) throw bad('담당자 이메일이 없어요.');
+      o.status = 'rejected'; o.reject_note = String(a.p_note || ''); o.job = a.p_mail ? job('mail_reject') : null;
     } else if (fn === 'cancel') {
       if (['new', 'rejected', 'cancelled', 'sent'].includes(o.status)) throw bad('지금은 취소할 수 없어요.');
       o.status = 'cancelled'; o.job = null;
