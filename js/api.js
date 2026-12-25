@@ -158,7 +158,7 @@
     reportAdd: p => rpc('admin_report_add', { p }),
     // church: 교회 id면 그 교회의 다음 번호, null이면 새 교회, undefined면 p_church를 보내지 않는다(예전 서버 함수는 인자가 셋)
     reportAccept: (id, price, days, church) => rpc('admin_report_accept', Object.assign({ p_id: id, p_price: price, p_days: days }, church === undefined ? {} : { p_church: church })),
-    reportReject: id => rpc('admin_report_reject', { p_id: id }),
+    reportReject: (id, mail, note) => rpc('admin_report_reject', { p_id: id, p_mail: !!mail, p_note: note || '' }),
     reportPaid: (id, paid) => rpc('admin_report_paid', { p_id: id, p_paid: !!paid }),
     reportQuestions: (surveyId, questions) => rpc('admin_report_questions', { p_survey: surveyId, p_questions: questions }),
     reportClose: id => rpc('admin_report_close', { p_id: id }),

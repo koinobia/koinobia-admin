@@ -7,10 +7,16 @@
   const STATE = { new: '새 의뢰', accepted: '확인 기다림', open: '응답 받는 중', few: '응답 부족', closed: '만드는 중', draft: '읽고 보내기', sent: '보냄', rejected: '거절', cancelled: '취소' };
   const PRODUCT = { A: '교인 전체', B: '섬기는 사람', C: '새가족', all: '교회 종합' };
   const JOB = { mail_new: '새 의뢰 알림 메일', mail_accept: '수락 안내 메일', mail_note: '고칠 것 알림 메일', mail_open: '설문 링크 메일', mail_few: '응답 부족 알림 메일',
-    analyze: '계산과 해설 초안', render: 'PDF 다시 만들기', mail_draft: '초안 완성 알림 메일', mail_send: '보고서 메일' };
+    analyze: '계산과 해설 초안', render: 'PDF 다시 만들기', mail_draft: '초안 완성 알림 메일', mail_send: '보고서 메일', mail_reject: '거절 메일' };
   const GROUPS = [['card', '요약'], ['rec', '제안'], ['text', '해설'], ['cross', '함께 본 결과'], ['plan', '할 일'], ['etc', '기타']];
   const EMAIL = /^[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;]+$/;
   const CONFLICT = '다른 곳에서 먼저 고쳤어요';
+  // 거절 까닭 고르기: [단추에 보이는 말, 거절 메일에 들어가는 글]
+  const REJECT_WHY = [
+    ['세 곳이 다 찼어요', '시범 기간에 맡기로 한 교회 세 곳이 모두 정해졌습니다. 다시 의뢰를 받게 되면 koinobia.com/report 에 안내하겠습니다.'],
+    ['교회를 확인하지 못했어요', '적어 주신 내용만으로는 어느 교회의 의뢰인지 확인하지 못했습니다. 교회 이름과 담당자를 답장으로 알려 주시면 다시 살펴보겠습니다.'],
+    ['날짜를 맞추기 어려워요', '원하시는 날짜에 맞추어 설문을 준비하기 어렵습니다.']
+  ];
 
   const kept = {};   // 고치는 중인 해설: kept[의뢰] = {rev, texts}. 메뉴를 옮겼다 와도 남는다
   window.addEventListener('beforeunload', e => { if (Object.keys(kept).length) { e.preventDefault(); e.returnValue = ''; } });
@@ -35,9 +41,9 @@
     return c.code + ' ' + c.name + (c.dept ? ' ' + c.dept : '') + (d ? ', ' + d.getUTCFullYear() + '년 ' + (d.getUTCMonth() + 1) + '월에 의뢰' : '') + (c.same ? ' (이름이나 이메일이 같음)' : '');
   }
   const ro = n => (/[036]$/.test(String(n)) ? '으로' : '로');   // 번호 뒤 조사
-  const ended = o => ['sent', 'rejected', 'cancelled'].includes(o.status) && !(o.status === 'sent' && o.job);
+  const ended = o => ['sent', 'rejected', 'cancelled'].includes(o.status) && !((o.status === 'sent' || o.status === 'rejected') && o.job);
   const pending = (o, kind) => !!o.job && o.job.kind === kind && o.job.state !== 'fail';
-  const failed = o => !!o.job && o.job.state === 'fail' && o.status !== 'rejected' && o.status !== 'cancelled';
+  const failed = o => !!o.job && o.job.state === 'fail' && o.status !== 'cancelled';
   const sumN = o => (o.surveys || []).reduce((s, x) => s + (Number(x.n) || 0), 0);
   const noteOpen = o => !!o.church_note && !o.church_ok;
 
@@ -54,6 +60,7 @@
       case 'closed': return '보고서 만드는 중';
       case 'draft': return pending(o, 'mail_send') ? '보내는 중' : '읽고 보내기';
       case 'sent': return pending(o, 'mail_send') ? '다시 보내는 중' : md(o.sent) + '에 보냄';
+      case 'rejected': return pending(o, 'mail_reject') ? '거절 메일 보내는 중' : '할 일 없음';
       default: return '할 일 없음';
     }
   }
@@ -167,7 +174,7 @@
     // ---- 상세 ----
     function jobBox(o) {
       const j = o.job;
-      if (!j || o.status === 'rejected' || o.status === 'cancelled') return null;
+      if (!j || o.status === 'cancelled') return null;
       const name = JOB[j.kind] || j.kind;
       if (j.state === 'fail') {
         return el('div', { class: 'card st-note bad' }, msg(name + ': 실패했어요.'), j.note ? msg(j.note) : null,
@@ -187,9 +194,31 @@
       add('원하는 날', md(o.want));
       add('해설 강의', o.lecture ? '원해요' : '원하지 않아요');
       add('메모', o.memo, 'fb-text');
+      if (o.status === 'rejected' && o.reject_note) add('거절 까닭', o.reject_note, 'fb-text');
       add('금액', o.price == null ? '' : won(o.price));
       add('응답 기간', o.days ? o.days + '일' : '');
       return card(el('dl', { class: 'ap-info' }, ...rows));
+    }
+
+    // 거절 확인 칸: 치던 글과 체크는 st.form에 두어 다시 그려도 남는다
+    function rejectBox(o) {
+      const note = field('거절 까닭 (선택)', 'note', { rows: '4', maxlength: '300' });
+      const chips = el('div', { class: 'ch-todos' }, ...REJECT_WHY.map(([name, text]) => btn(name, () => {
+        st.form.note = note[1].value = text;
+        note[1].focus();
+      }, { cls: 'ghost' })));
+      const mail = el('input', { type: 'checkbox', disabled: !o.email });
+      mail.checked = !!o.email && st.form.mail !== false;
+      mail.addEventListener('change', () => { st.form.mail = mail.checked; });
+      return el('div', { class: 'aa-link aa-form' }, msg('거절하면 이 의뢰는 끝나요.'), chips, ...note,
+        hint('적은 글은 메일에 그대로 들어가요. 교회에 보내는 글이라 ~습니다로 적어 주세요.'),
+        el('label', { class: 'check' }, mail, '담당자에게 거절 메일 보내기'),
+        hint(o.email ? '장난이나 시험 의뢰면 꺼 주세요.' : '담당자 이메일이 없어 메일을 보낼 수 없어요.'),
+        hint('메일은 08시부터 22시 사이에 한 시간마다 보내요.'),
+        actions(btn('거절하기', () => {
+          const send = mail.checked, text = String(st.form.note || '').trim();
+          act(() => api.reportReject(o.id, send, text), send ? '거절했어요. 메일을 보낼 줄에 세웠어요.' : '거절했어요.');
+        }), back()));
     }
 
     function newPart(o) {
@@ -235,7 +264,7 @@
         [price[1], days[1]].forEach(i => i.addEventListener('input', drop));
         if (pick) pick.addEventListener('change', drop);
       } else if (st.confirm === 'reject') {
-        foot = sure('거절하면 이 의뢰는 끝나요. 거절 메일은 가지 않으니 담당자께 따로 알려 주세요.', '거절하기', () => act(() => api.reportReject(o.id), '거절했어요.'));
+        foot = rejectBox(o);
       } else foot = choose();
       return [form(h2('수락 또는 거절'), ...price, ...days, ...pickBox, hint('시범이면 금액을 0으로 적어 주세요. 0원이면 입금 확인 없이 진행해요.'), foot)];
     }
