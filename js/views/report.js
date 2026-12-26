@@ -1,4 +1,4 @@
-/* 리포트: 교회가 의뢰한 이름 없는 설문(코이노비아 리포트)을 다룬다. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐 보낸다.
+/* 리포트: 교회가 의뢰한 이름 없는 설문(코이노비아 리포트)을 다룬다. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐 보낸다. 보낸 뒤에는 해설 강의 자료를 만든다.
    담당자 연락처, 의뢰 메모, 이름 없는 응답은 화면 메모리에서만 쓴다(저장소에 적지 않는다). 글은 모두 textContent로만 넣는다(UI.el).
    교회끼리 순위나 비교는 없다. 목록은 서버가 준 순서(새 것이 위) 그대로다. */
 (function () {
@@ -7,7 +7,7 @@
   const STATE = { new: '새 의뢰', accepted: '확인 기다림', open: '응답 받는 중', few: '응답 부족', closed: '만드는 중', draft: '읽고 보내기', sent: '보냄', rejected: '거절', cancelled: '취소' };
   const PRODUCT = { A: '교인 전체', B: '섬기는 사람', C: '새가족', all: '교회 종합' };
   const JOB = { mail_new: '새 의뢰 알림 메일', mail_accept: '수락 안내 메일', mail_note: '고칠 것 알림 메일', mail_open: '설문 링크 메일', mail_few: '응답 부족 알림 메일',
-    analyze: '계산과 해설 초안', render: 'PDF 다시 만들기', mail_draft: '초안 완성 알림 메일', mail_send: '보고서 메일', mail_reject: '거절 메일' };
+    analyze: '계산과 해설 초안', render: 'PDF 다시 만들기', mail_draft: '초안 완성 알림 메일', mail_send: '보고서 메일', mail_reject: '거절 메일', lecture: '강의 글 쓰기', mail_lecture: '강의 자료 메일' };
   const GROUPS = [['card', '요약'], ['rec', '제안'], ['text', '해설'], ['cross', '함께 본 결과'], ['plan', '할 일'], ['etc', '기타']];
   const EMAIL = /^[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;]+$/;
   const CONFLICT = '다른 곳에서 먼저 고쳤어요';
@@ -44,11 +44,12 @@
   const ended = o => ['sent', 'rejected', 'cancelled'].includes(o.status) && !((o.status === 'sent' || o.status === 'rejected') && o.job);
   const pending = (o, kind) => !!o.job && o.job.kind === kind && o.job.state !== 'fail';
   const failed = o => !!o.job && o.job.state === 'fail' && o.status !== 'cancelled';
+  const lectureJob = o => !!o.job && (o.job.kind === 'lecture' || o.job.kind === 'mail_lecture');   // 보낸 뒤의 강의 자료 일. 교회에 보내는 일이 아니다
   const sumN = o => (o.surveys || []).reduce((s, x) => s + (Number(x.n) || 0), 0);
   const noteOpen = o => !!o.church_note && !o.church_ok;
 
   function next(o) {
-    if (failed(o)) return '실패한 일 다시 하기';
+    if (failed(o)) return lectureJob(o) ? '강의 자료 실패, 다시 하기' : '실패한 일 다시 하기';
     switch (o.status) {
       case 'new': return '수락하거나 거절하기';
       case 'accepted':
@@ -59,7 +60,7 @@
       case 'few': return '기간을 늘릴지 정하기';
       case 'closed': return '보고서 만드는 중';
       case 'draft': return pending(o, 'mail_send') ? '보내는 중' : '읽고 보내기';
-      case 'sent': return pending(o, 'mail_send') ? '다시 보내는 중' : md(o.sent) + '에 보냄';
+      case 'sent': return pending(o, 'mail_send') ? '다시 보내는 중' : lectureJob(o) ? '강의 자료 만드는 중' : md(o.sent) + '에 보냄';
       case 'rejected': return pending(o, 'mail_reject') ? '거절 메일 보내는 중' : '할 일 없음';
       default: return '할 일 없음';
     }
@@ -397,6 +398,43 @@
       return [el('label', { class: 'f', for: fid }, name), inp, count, ...flags.filter(x => x.id === id).map(x => el('p', { class: 'aa-err' }, x.kind + ': ' + x.note))];
     }
 
+    // 해설 강의 자료: 보낸 뒤에만. 파워포인트와 대본은 운영자의 지메일로만 가고 교회에는 가지 않는다.
+    // 옛 서버는 lecture_ok를 주지 않아 칸을 그리지 않는다. sync는 글을 치는 동안(live) 단추를 잠그고 푼다
+    function lecturePart(o) {
+      const r = o.result;
+      if (o.status !== 'sent' || r.lecture_ok === undefined) return null;
+      const head = [h2('해설 강의 자료'), hint('90분 강의의 파워포인트와 대본을 만들어 코이노비아 지메일로 보내요. 교회에는 가지 않아요.')];
+      if (!r.lecture_ok) return { box: form(...head, msg('응답이 적거나 예전에 만든 보고서라 강의에서 이야기할 결과가 없어요.')), sync: () => {} };
+      const made = r.lecture;
+      const reason = () => pending(o, 'lecture') || pending(o, 'mail_lecture') ? '만들고 있어요. 다 되면 메일이 와요.' : kept[o.id] ? '고친 글을 먼저 저장해 주세요.' : '';
+      const call = (anew, done) => () => {
+        if (reason()) { st.confirm = null; return redraw(); }
+        act(() => api.reportLecture(o.id, anew), done);
+      };
+      const main = made ? btn('메일로 다시 받기', call(false, '메일로 보낼 줄에 세웠어요.')) : btn('강의 자료 만들기', ask('lecture'));
+      const again = made ? btn('글을 새로 쓰기', ask('lectureNew'), { cls: 'ghost' }) : null;
+      const row = actions(main, again);
+      let check = null;
+      if (!reason() && !made && st.confirm === 'lecture') {
+        check = sure('AI 비용이 2달러쯤 들어요. 다음에 일꾼이 확인할 때 만들고 10분쯤 걸려요.', '만들기', call(false, '강의 자료를 만들 줄에 세웠어요.'));
+      } else if (!reason() && made && st.confirm === 'lectureNew') {
+        check = sure('강의 글을 처음부터 새로 써요. AI 비용이 2달러쯤 들어요. 다음에 일꾼이 확인할 때 만들고 10분쯤 걸려요.', '새로 쓰기', call(true, '강의 글을 새로 쓸 줄에 세웠어요.'));
+      }
+      const why = el('p', { class: 'hint' });
+      const sync = () => {
+        const t = reason();
+        main.disabled = !!t || st.busy;
+        if (again) again.disabled = !!t || st.busy;
+        why.textContent = t; why.hidden = !t;
+        if (t && check && check.isConnected) { st.confirm = null; check.replaceWith(row); }
+      };
+      return {
+        box: form(...head, made ? msg(md(made.at) + '에 만들었어요.') : null,
+          made && made.rev !== r.rev ? hint('강의 자료를 만든 뒤에 보고서 글을 고쳤어요.') : null, check || row, why),
+        sync
+      };
+    }
+
     function resultPart(o) {
       const r = o.result;
       if (!r) return [card(msg('해설이 아직 없어요.'))];
@@ -450,6 +488,7 @@
         : null;
       const foot = box || actions(send);
       check.addEventListener('change', () => { st.form.read = check.checked; live(); });
+      const lecture = lecturePart(o);
       live = () => {
         const dirty = !!kept[o.id];
         note.classList.toggle('warn', dirty);
@@ -459,11 +498,12 @@
         send.disabled = !!t || st.busy;
         why.textContent = t; why.hidden = !t;
         if (t && box && box.isConnected) { st.confirm = null; box.replaceWith(actions(send)); }
+        if (lecture) lecture.sync();
       };
       live();
       const sendCard = form(h2(label), o.status === 'sent' ? msg(md(o.sent) + '에 보냈어요.') : null,
         el('label', { class: 'check' }, check, '끝까지 읽었습니다'), foot, why);
-      return { edit: out, send: sendCard };
+      return { edit: out, send: sendCard, lecture: lecture && lecture.box };
     }
 
     // ---- 이름 없는 응답 ----
@@ -556,10 +596,13 @@
       else if (o.status === 'few') out.push(...fewPart(o), rowsPart(o));
       else if (o.status === 'closed') {
         out.push(card(msg('만드는 중이에요. 계산, 해설 초안, PDF가 다 되면 초안 완성 메일이 와요.')), !o.job && !o.purged ? redoPart(o) : null, rowsPart(o));
+      } else if (o.trimmed) {
+        delete kept[o.id];   // 지워진 글은 저장할 수 없다
+        out.push(card(msg('13개월이 지나 보고서를 지웠고 이름 없는 합계표만 남아 있어요. 설문을 닫은 지 3년이 되면 모두 지워요.')));
       } else if (o.status === 'draft' || o.status === 'sent') {
         const r = resultPart(o);
         if (Array.isArray(r)) out.push(...r, rowsPart(o));
-        else out.push(...r.edit, rowsPart(o), r.send);
+        else out.push(...r.edit, rowsPart(o), r.send, r.lecture);
       } else out.push(rowsPart(o));
       out.push(dangerPart(o));
       return out.filter(x => x != null);

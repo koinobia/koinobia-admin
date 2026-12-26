@@ -49,7 +49,7 @@
 | 의견함 | `admin_feedback_list`, `admin_feedback_mark_read`(006) |
 | 응원 글 | `didako_support_cheer_list`(gbs `supabase/037`, 디다코 번호. 안에서 앱 관리자를 본다) |
 | 합계·교회 카드의 이번 주 | `admin_church_usage`, `admin_support_sums`, `admin_leave_reasons`(060. 모두 안에서 앱 관리자를 본다. 1~4명은 `{n:null, small:true}`로 가려 온다) |
-| 리포트 | `admin_report_list`, `_get`, `_add`, `_accept`, `_reject`, `_paid`, `_questions`, `_close`, `_extend`, `_go`, `_texts`, `_redo`, `_pdf`, `_send`, `_cancel`, `_delete`, `_rows`, `_retry`, `_setting_get`, `_setting_set`(pray-for가 아니라 koinobia-report 저장소 `supabase/001_report.sql`, 같은 Supabase. 모두 안에서 앱 관리자를 본다) |
+| 리포트 | `admin_report_list`, `_get`, `_add`, `_accept`, `_reject`, `_paid`, `_questions`, `_close`, `_extend`, `_go`, `_texts`, `_redo`, `_pdf`, `_send`, `_lecture`, `_cancel`, `_delete`, `_rows`, `_retry`, `_setting_get`, `_setting_set`(pray-for가 아니라 koinobia-report 저장소 `supabase/001_report.sql`, 같은 Supabase. 모두 안에서 앱 관리자를 본다) |
 | 교재 | `didako_base_list`, `didako_base_guides`, `didako_base_guides_status`, `didako_base_guides_seed`, `didako_base_save`, `didako_base_hide`, `didako_base_delete`, `didako_base_print_list`, `didako_base_print_save`(gbs `supabase/005`·`007`·`032`·`034`, 디다코 번호. 모두 안에서 앱 관리자를 본다) |
 | 공동체 | `admin_community_list`(pray-for 062, 두 앱 공동체 목록과 앱별 합계, 모임장 계정 이메일), `admin_community_health`, `admin_community_lookup`, `admin_community_close`(005·006), `admin_community_reports`(036), `admin_community_report_done`·`admin_community_member_remove`(pray-for 050), 디다코 `didako_admin_cm_reports`·`didako_admin_cm_lookup`·`didako_admin_cm_close`·`didako_admin_cm_report_done`·`didako_admin_cm_member_remove`(gbs 003·042) |
 | 나쁜 말 | `admin_word_list`, `admin_word_add`, `admin_word_remove`, `admin_word_restore`, `admin_word_test`(059). 걸러내기 자체는 049·gbs 041의 서버 자동 확인이 한다 |
@@ -69,6 +69,7 @@
 - 그래프마다 '표 CSV(운영용)' 단추가 있다(`js/csv.js`). UTF-8 BOM, `#` 머리말(표·앱·기간·내보낸 날·지표 정의 판 m1·운영용 안내), `= + - @`로 시작하는 글자 칸은 앞에 `'`를 붙인다. 파일은 화면에 보이는 표와 같은 값이고 사람·교회 번호는 들어 있지 않다. 새 서버 호출·외부 주소가 없어 CSP는 그대로다.
 
 ## 5. 결정 기록
+- **2026-12-26 [리포트]의 보낸 의뢰에서 해설 강의 자료를 만든다(서버 koinobia-report `admin_report_lecture`). 보고서와 글은 설문을 닫고 13개월 뒤에 지우고, 이름 없는 합계표는 3년 동안 둔다.** 까닭: 사용자가 강의 자료를 자동으로 만들기를 바람. 2년차 강의에서 지난해와 비교하려고 3년 보관을 고름. 90분 강의의 파워포인트와 대본은 운영자의 코이노비아 지메일로만 가고 교회에는 가지 않는다. 글을 새로 쓸 때는 AI 비용이 2달러쯤 들어 한 번 더 확인하고, 이미 쓴 글로 메일만 다시 받을 때는 비용이 없다. 13개월이 지난 의뢰의 상세 화면에는 PDF, 글 고치기, 보내기, 강의 칸이 없고 삭제만 남는다.
 - **2026-12-26 리포트 의뢰를 거절하면 까닭을 적은 메일이 담당자에게 저절로 간다. 장난이나 시험 의뢰는 메일 없이 거절할 수 있다.** 까닭: 사용자 "거절 메일도 자동화하면 좋을 텐데". [리포트] 메뉴만의 일이고, [교회 신청]의 "거절은 알림으로 보내지 않고 말로 먼저 전한다"는 결정은 그대로다.
 - **2026-12-25 리포트의 문항에 판 번호(1판, 2판)를, 교회에 관리 번호(K001, 그 교회의 두 번째 의뢰는 K001-2)를 붙인다.** 같은 교회인지는 수락할 때 운영자가 직접 고른다. 까닭: 문항이 바뀌어도 어느 판으로 물었는지 알 수 있어야 하고, 이름이 같은 교회가 많아 이름만으로 자동으로 묶으면 안 된다.
 - **2026-12-25 리포트 응답 받는 방법(링크 하나 또는 QR 쪽지)을 교회가 고르고, 관리자 화면은 어느 방법인지 보여 준다.** 까닭: 한 사람이 여러 번 답하는 것을 막고 싶은 교회가 있을 수 있어서(사용자 선택).
