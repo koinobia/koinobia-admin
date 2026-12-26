@@ -398,12 +398,12 @@
       return [el('label', { class: 'f', for: fid }, name), inp, count, ...flags.filter(x => x.id === id).map(x => el('p', { class: 'aa-err' }, x.kind + ': ' + x.note))];
     }
 
-    // 해설 강의 자료: 보낸 뒤에만. 파워포인트와 대본은 운영자의 지메일로만 가고 교회에는 가지 않는다.
+    // 해설 강의 자료: 보낸 뒤에만. 화면 PDF와 대본 PDF, 수정용 파워포인트는 운영자의 지메일로만 가고 교회에는 가지 않는다.
     // 옛 서버는 lecture_ok를 주지 않아 칸을 그리지 않는다. sync는 글을 치는 동안(live) 단추를 잠그고 푼다
     function lecturePart(o) {
       const r = o.result;
       if (o.status !== 'sent' || r.lecture_ok === undefined) return null;
-      const head = [h2('해설 강의 자료'), hint('90분 강의의 파워포인트와 대본을 만들어 코이노비아 지메일로 보내요. 교회에는 가지 않아요.')];
+      const head = [h2('해설 강의 자료'), hint('90분 강의의 화면 PDF와 대본 PDF를 만들어 코이노비아 지메일로 보내요. 고칠 때 쓰는 파워포인트도 함께 붙여요. 교회에는 가지 않아요.')];
       if (!r.lecture_ok) return { box: form(...head, msg('응답이 적거나 예전에 만든 보고서라 강의에서 이야기할 결과가 없어요.')), sync: () => {} };
       const made = r.lecture;
       const reason = () => pending(o, 'lecture') || pending(o, 'mail_lecture') ? '만들고 있어요. 다 되면 메일이 와요.' : kept[o.id] ? '고친 글을 먼저 저장해 주세요.' : '';
