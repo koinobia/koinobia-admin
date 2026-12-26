@@ -416,9 +416,9 @@
       const row = actions(main, again);
       let check = null;
       if (!reason() && !made && st.confirm === 'lecture') {
-        check = sure('AI 비용이 2달러쯤 들어요. 다음에 일꾼이 확인할 때 만들고 10분쯤 걸려요.', '만들기', call(false, '강의 자료를 만들 줄에 세웠어요.'));
+        check = sure('AI 비용이 1달러쯤 들어요. 보통 몇 시간 안에 메일이 오고, 늦으면 하루까지 걸려요.', '만들기', call(false, '강의 자료를 만들 줄에 세웠어요.'));
       } else if (!reason() && made && st.confirm === 'lectureNew') {
-        check = sure('강의 글을 처음부터 새로 써요. AI 비용이 2달러쯤 들어요. 다음에 일꾼이 확인할 때 만들고 10분쯤 걸려요.', '새로 쓰기', call(true, '강의 글을 새로 쓸 줄에 세웠어요.'));
+        check = sure('강의 글을 처음부터 새로 써요. AI 비용이 1달러쯤 들어요. 보통 몇 시간 안에 메일이 오고, 늦으면 하루까지 걸려요.', '새로 쓰기', call(true, '강의 글을 새로 쓸 줄에 세웠어요.'));
       }
       const why = el('p', { class: 'hint' });
       const sync = () => {
