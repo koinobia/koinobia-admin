@@ -168,6 +168,7 @@
     reportRedo: id => rpc('admin_report_redo', { p_id: id }),
     reportPdf: id => rpc('admin_report_pdf', { p_id: id }),          // {pdf(base64), pages, fresh}
     reportSend: (id, read) => rpc('admin_report_send', { p_id: id, p_read: read === true }),
+    reportLecture: (id, anew) => rpc('admin_report_lecture', { p_id: id, p_new: anew === true }),   // 해설 강의 자료. anew면 글을 새로 쓴다
     reportCancel: id => rpc('admin_report_cancel', { p_id: id }),
     reportDelete: (id, church) => rpc('admin_report_delete', { p_id: id, p_church: church }),
     reportRows: surveyId => rpc('admin_report_rows', { p_survey: surveyId }),  // {questions, rows}

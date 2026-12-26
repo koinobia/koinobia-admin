@@ -1,12 +1,13 @@
 /* ?demo 가짜 서버에 코이노비아 리포트(koinobia-report 001_report.sql) 답을 더한다. 교회, 사람, 글은 모두 지어낸 것이다.
    demo.js의 AdminDemo.rpc를 감싸서, 이 파일이 아는 함수만 대신 답하고 나머지는 그대로 넘긴다(?demo가 아니면 아무것도 하지 않는다).
    주소: ?demo(기본) ?demo=empty(의뢰 없음) ?demo=error(첫 리포트 호출만 실패) ?demo&noreport(SQL 없음) ?demo&noworker(일꾼 열쇠 없음)
-   ?demo&oldworker(일꾼이 하루 전에 옴. 알림은 낮에만 보인다) ?demo&off(의뢰 받지 않음). 바꾼 것은 메모리에만 남는다. */
+   ?demo&oldworker(일꾼이 하루 전에 옴. 알림은 낮에만 보인다) ?demo&off(의뢰 받지 않음). 
+   ?demo&lecturefail(강의 글 쓰기가 실패한 의뢰) ?demo&nopool(강의에서 이야기할 결과가 없음) ?demo&oldsql(강의 자료가 없던 옛 서버). 바꾼 것은 메모리에만 남는다. */
 (function () {
   const D = window.AdminDemo;
   if (!D) return;
   const q = new URLSearchParams(location.search), mode = D.mode;
-  const NAMES = ['list', 'get', 'add', 'accept', 'reject', 'paid', 'questions', 'close', 'extend', 'go', 'texts', 'redo', 'pdf', 'send', 'cancel', 'delete', 'rows', 'retry', 'setting_get', 'setting_set'].map(n => 'admin_report_' + n);
+  const NAMES = ['list', 'get', 'add', 'accept', 'reject', 'paid', 'questions', 'close', 'extend', 'go', 'texts', 'redo', 'pdf', 'send', 'lecture', 'cancel', 'delete', 'rows', 'retry', 'setting_get', 'setting_set'].map(n => 'admin_report_' + n);
   const Q = {"A": [{"id": "age", "type": "one", "title": "나이를 골라 주세요.", "opts": ["20~30대", "40~50대", "60대 이상"], "req": true}, {"id": "all", "type": "scale", "title": "우리 교회에 전체적으로 얼마나 만족하나요?", "ends": ["매우 불만족", "매우 만족"], "req": true}, {"id": "sat", "type": "grid", "title": "항목마다 얼마나 만족하나요?", "rows": ["예배", "설교", "교제", "교육 과정", "심방", "소통", "시설"], "ends": ["매우 불만족", "매우 만족"], "na": "겪어 보지 않음", "req": true}, {"id": "note", "type": "text", "title": "교회에 바라는 점을 적어 주세요."}, {"id": "need", "type": "need", "title": "지금 얼마나 하고 있는지, 얼마나 더 배우고 싶은지 골라 주세요.", "ends": ["거의 못 한다", "잘하고 있다", "배우고 싶지 않다", "매우 배우고 싶다"], "req": true, "rows": ["성경 전체의 줄거리 알기", "성경을 혼자 읽고 묵상하기", "기본 교리 알기", "기도하기", "일상에서 믿음으로 살기", "가정에서 신앙 전하기", "믿음에 대해 묻는 사람에게 답하기"]}, {"id": "way", "type": "many", "title": "어떤 방식이 편한가요? 여러 개를 고를 수 있습니다.", "opts": ["소모임", "강의", "혼자 읽기", "온라인"], "req": true}, {"id": "time", "type": "many", "title": "언제 모일 수 있나요? 여러 개를 고를 수 있습니다.", "opts": ["주일 예배 뒤", "평일 낮", "평일 저녁", "토요일"]}, {"id": "meet", "type": "one", "title": "소그룹에 얼마나 나오나요?", "opts": ["거의 매번", "가끔", "나오지 않는다"], "req": true}, {"id": "bible", "type": "one", "title": "지난 한 주에 혼자 성경을 읽은 날은 며칠인가요?", "opts": ["없다", "1~2일", "3~4일", "5일 이상"], "req": true}, {"id": "pray", "type": "one", "title": "지난 한 주에 혼자 기도한 날은 며칠인가요?", "opts": ["없다", "1~2일", "3~4일", "5일 이상"], "req": true}, {"id": "sure", "type": "one", "title": "나는 구원받은 하나님의 백성이라고 확신하나요?", "opts": ["그렇다", "잘 모르겠다", "아니다"], "req": true}, {"id": "why", "type": "text", "title": "그렇게 답한 까닭을 적어 주세요.", "when": {"id": "sure", "not": 0}}, {"id": "path", "type": "one", "title": "사람은 어떻게 구원을 받는다고 생각하나요?", "opts": ["예수님을 믿어서", "착하게 살아서", "믿음과 착한 행동을 둘 다 갖추어서", "잘 모르겠다"], "req": true}, {"id": "with", "type": "scale", "title": "일상에서 하나님이 함께하신다고 느끼나요?", "ends": ["전혀 느끼지 않는다", "자주 느낀다"], "req": true}, {"id": "talk", "type": "one", "title": "신앙의 고민을 이야기할 사람이 교회 안에 몇 명 있나요?", "opts": ["없다", "한 명", "두세 명", "네 명 이상"], "req": true}], "B": [{"id": "load", "type": "one", "title": "교회에서 맡은 일이 몇 가지인가요?", "opts": ["한 가지", "두 가지", "세 가지 이상"], "req": true}, {"id": "joy", "type": "scale", "title": "섬기면서 보람을 느끼나요?", "ends": ["전혀 느끼지 않는다", "매우 느낀다"], "req": true}, {"id": "burden", "type": "scale", "title": "맡은 일이 부담스러운가요?", "ends": ["전혀 부담스럽지 않다", "매우 부담스럽다"], "req": true}, {"id": "support", "type": "scale", "title": "맡은 일을 할 때 필요한 도움을 받고 있나요?", "ends": ["전혀 받지 못한다", "충분히 받는다"], "req": true}, {"id": "learn", "type": "scale", "title": "맡은 일을 하는 방법을 배웠나요?", "ends": ["전혀 배우지 못했다", "충분히 배웠다"], "req": true}, {"id": "hard", "type": "many", "title": "섬기면서 힘든 점을 모두 골라 주세요.", "opts": ["준비할 시간이 부족하다", "함께할 사람이 부족하다", "맡은 역할이 분명하지 않다", "가르칠 내용이 어렵다", "몸과 마음이 지쳤다", "그 밖의 것", "없다"], "none": 6, "req": true}, {"id": "help", "type": "many", "title": "필요한 도움을 모두 골라 주세요.", "opts": ["리더끼리 나누는 모임", "교재와 자료", "쉬는 기간", "가르치는 방법 교육", "교역자와 상담", "그 밖의 것", "없다"], "none": 6, "req": true}, {"id": "next", "type": "one", "title": "내년에도 지금 맡은 일을 계속하고 싶나요?", "opts": ["계속 섬기고 싶다", "아직 모르겠다", "쉬고 싶다"], "req": true}, {"id": "note", "type": "text", "title": "섬기면서 하고 싶었던 말을 적어 주세요."}], "C": [{"id": "route", "type": "one", "title": "교회에 어떻게 오게 되었나요?", "opts": ["가족이나 지인의 소개", "이사한 뒤 가까운 교회를 찾아서", "인터넷이나 유튜브", "그 밖의 길"], "req": true}, {"id": "stay", "type": "one", "title": "우리 교회에 온 지 얼마나 되었나요?", "opts": ["3개월 안", "3개월~1년", "1년 넘음"], "req": true}, {"id": "before", "type": "one", "title": "이 교회에 오기 전에는 어땠나요?", "opts": ["다른 교회에 다녔다", "쉬다가 다시 왔다", "교회가 처음이다"], "req": true}, {"id": "good", "type": "many", "title": "자리 잡는 데 도움이 된 것을 모두 골라 주세요.", "opts": ["먼저 말을 걸어 준 사람", "새가족 교육", "설교", "소그룹"]}, {"id": "diff", "type": "many", "title": "어려웠던 것을 모두 골라 주세요.", "opts": ["아는 사람이 없었다", "모임과 소식을 어디서 보는지 몰랐다", "소그룹에 어떻게 들어가는지 몰랐다", "교회에서 쓰는 말이 낯설었다", "그 밖의 것", "없다"], "none": 5, "req": true}, {"id": "group", "type": "one", "title": "소그룹에 들어갔나요?", "opts": ["들어갔다", "아직이다"], "req": true}, {"id": "know", "type": "one", "title": "우리 교회에서 이름을 알고 인사하는 사람은 몇 명인가요?", "opts": ["없다", "1~2명", "3~5명", "6명 이상"], "req": true}, {"id": "settle", "type": "scale", "title": "이제 교회가 편한가요?", "ends": ["전혀 그렇지 않다", "매우 그렇다"], "req": true}, {"id": "note", "type": "text", "title": "처음 왔을 때의 이야기를 적어 주세요."}], "dept": [{"id": "all", "type": "scale", "title": "우리 부서에 전체적으로 얼마나 만족하나요?", "ends": ["매우 불만족", "매우 만족"], "req": true}, {"id": "sat", "type": "grid", "title": "항목마다 얼마나 만족하나요?", "rows": ["설교", "찬양", "반 모임", "선생님", "친구 관계", "수련회"], "ends": ["매우 불만족", "매우 만족"], "na": "겪어 보지 않음", "req": true}, {"id": "fix", "type": "many", "title": "먼저 고치면 좋을 것을 두 가지까지 골라 주세요.", "opts": ["설교를 더 쉽게", "반 모임 시간을 더 길게", "처음 온 친구를 맞는 일", "시험 기간에 모임 줄이기", "찬양 곡 고르기"], "max": 2}, {"id": "note", "type": "text", "title": "우리 부서에 바라는 점을 적어 주세요."}, {"id": "edu", "type": "many", "title": "배우고 싶은 주제를 세 가지까지 골라 주세요.", "opts": ["진로와 하나님의 뜻", "의심과 질문", "성경 이야기의 흐름", "기도하는 방법", "친구에게 신앙을 말하는 법", "과학과 신앙", "이성 교제"], "max": 3}, {"id": "way", "type": "many", "title": "어떤 방식이 편한가요? 여러 개를 고를 수 있습니다.", "opts": ["반 모임에서 이야기하기", "질문을 받아 답해 주는 시간", "목사님 강의", "영상 보고 나누기"], "req": true}, {"id": "meet", "type": "one", "title": "반 모임에 얼마나 나오나요?", "opts": ["거의 매번", "가끔", "나오지 않는다"], "req": true}, {"id": "bible", "type": "one", "title": "지난 한 주에 혼자 성경을 읽은 날은 며칠인가요?", "opts": ["없다", "1~2일", "3~4일", "5일 이상"], "req": true}, {"id": "pray", "type": "one", "title": "지난 한 주에 혼자 기도한 날은 며칠인가요?", "opts": ["없다", "1~2일", "3~4일", "5일 이상"], "req": true}, {"id": "sure", "type": "one", "title": "나는 구원받은 하나님의 백성이라고 확신하나요?", "opts": ["그렇다", "잘 모르겠다", "아니다"], "req": true}, {"id": "path", "type": "one", "title": "사람은 어떻게 구원을 받는다고 생각하나요?", "opts": ["예수님을 믿어서", "착하게 살아서", "믿음과 착한 행동을 둘 다 갖추어서", "잘 모르겠다"], "req": true}, {"id": "talk", "type": "one", "title": "신앙의 고민을 이야기할 사람이 교회 안에 몇 명 있나요?", "opts": ["없다", "한 명", "두세 명", "네 명 이상"], "req": true}]};
   const FIELDS = [["card.0.num", "요약 1번 숫자", 8], ["card.0.text", "요약 1번 설명", 40], ["card.1.num", "요약 2번 숫자", 8], ["card.1.text", "요약 2번 설명", 40], ["card.2.num", "요약 3번 숫자", 8], ["card.2.text", "요약 3번 설명", 40], ["rec.0.do", "제안 1", 30], ["rec.0.why", "제안 1의 근거", 80], ["rec.1.do", "제안 2", 30], ["rec.1.why", "제안 2의 근거", 80], ["rec.2.do", "제안 3", 30], ["rec.2.why", "제안 3의 근거", 80], ["text.sat", "만족도 쪽의 해 볼 일", 180], ["text.ipa", "먼저 고칠 항목 쪽의 해 볼 일", 180], ["text.edu", "배우고 싶은 것 쪽의 해 볼 일", 180], ["text.meet", "소그룹과 이야기할 사람 쪽의 해 볼 일", 180], ["text.life", "성경과 기도 쪽의 해 볼 일", 180], ["text.faith", "구원의 확신 쪽의 해 볼 일", 180], ["text.mix", "함께 본 결과 쪽의 해 볼 일", 180], ["plan.0.do", "할 일 1", 22], ["plan.0.how", "할 일 1 방법", 36], ["plan.0.why", "할 일 1 근거", 36], ["plan.0.book", "할 일 1 교재", 24], ["plan.1.do", "할 일 2", 22], ["plan.1.how", "할 일 2 방법", 36], ["plan.1.why", "할 일 2 근거", 36], ["plan.1.book", "할 일 2 교재", 24], ["plan.2.do", "할 일 3", 22], ["plan.2.how", "할 일 3 방법", 36], ["plan.2.why", "할 일 3 근거", 36], ["plan.2.book", "할 일 3 교재", 24], ["plan.3.do", "할 일 4", 22], ["plan.3.how", "할 일 4 방법", 36], ["plan.3.why", "할 일 4 근거", 36], ["plan.3.book", "할 일 4 교재", 24], ["plan.4.do", "할 일 5", 22], ["plan.4.how", "할 일 5 방법", 36], ["plan.4.why", "할 일 5 근거", 36], ["plan.4.book", "할 일 5 교재", 24]];
   const TEXTS = {"text.sat": "- 먼저 고칠 것 정하기: 가장 많이 고른 ‘시험 기간에 모임 줄이기’부터 담당자가 함께 살펴봅니다.\n- 고친 것 알리기: 바꾼 내용을 주보와 단체방에 적습니다.", "text.ipa": "- 수련회부터 살피기: 담당자가 모여 고칠 것을 정합니다.\n- 바꾼 뒤 다시 묻기: 이름 없는 쪽지로 나아졌는지 묻습니다.", "text.edu": "- 의심과 질문 모임 열기: 가장 많이 고른 ‘질문을 받아 답해 주는 시간’ 방식으로 시작합니다.\n- 신청 받기: 주보와 단체방에 신청 방법을 알립니다.", "text.meet": "- 모임 안내하기: 모임마다 요일과 장소, 리더 연락처를 주보에 적습니다.\n- 상담 신청 받기: 교역자와 이야기할 시간을 누구나 신청하게 합니다.", "text.life": "- 함께 읽을 본문 정하기: 한 주에 읽을 곳을 주보에 적습니다.\n- 기도 짝 신청 받기: 원하는 사람끼리 둘씩 짝을 지어 줍니다.", "text.faith": "- 복음의 기초 다시 배우기: 가르칠 내용은 교역자가 정합니다.\n- 상담 시간 알리기: 누구나 신청할 수 있는 시간을 주보에 적습니다.", "text.mix": "- 의심과 질문 모임 열기: ‘질문을 받아 답해 주는 시간’ 방식으로 먼저 엽니다.\n- 다른 방식도 열어 두기: 모이기 어려운 사람에게 같은 내용을 따로 전합니다.", "card.0.num": "8명", "card.0.text": "수련회에 만족, 6개 항목 중 가장 적음", "card.1.num": "13명", "card.1.text": "의심과 질문, 배우고 싶은 주제 1위", "card.2.num": "14명", "card.2.text": "구원의 확신에 잘 모르겠다, 아니다", "rec.0.do": "수련회에서 고칠 것 정하기", "rec.0.why": "수련회에 만족한 사람은 8명입니다.", "rec.1.do": "의심과 질문 모임 열기", "rec.1.why": "배우고 싶은 주제에서 13명이 골랐습니다.", "rec.2.do": "복음의 기초 다시 가르치기", "rec.2.why": "구원을 확신하느냐는 물음에 14명이 잘 모르겠다거나 아니라고 답했습니다.", "plan.0.do": "수련회 살피기", "plan.0.how": "담당자와 함께 고칠 것을 정함", "plan.0.why": "수련회 만족 8명", "plan.0.book": "", "plan.1.do": "배움 모임 열기", "plan.1.how": "의심과 질문", "plan.1.why": "배우고 싶은 주제 1위 13명", "plan.1.book": "", "plan.2.do": "복음의 기초", "plan.2.how": "소그룹에서 함께 배움, 9회", "plan.2.why": "확신을 잘 모르겠다, 아니다 14명", "plan.2.book": "「복음」 9과"};
@@ -21,12 +22,12 @@
   const copy = v => JSON.parse(JSON.stringify(v));
   const PRICE = { dept: 9900, A: 19900, B: 9900, C: 9900, all: 29900 };
   const kindsOf = p => (p === 'all' ? ['A', 'B', 'C'] : [p]);
-  let nextNo = 9, oneError = mode === 'error';
+  let nextNo = 11, oneError = mode === 'error';
 
   const order = (no, church, status, extra) => Object.assign({
     id: 'demo-order-' + no, no, church, name: '담당자 ' + no, email: 'contact' + no + '@example.com', phone: '010-0000-00' + String(no).padStart(2, '0'),
     product: 'dept', audience: 'youth', dept: '고등부', expected: { dept: 24 }, want: null, memo: '', lecture: false, price: 9900, days: 14, status, token: 'demo' + no,
-    code: null, paid: null, church_ok: null, church_note: '', opened: null, close_on: null, closed: null, sent: null, purged: null, created: iso(12 - no), surveys: [], job: null
+    code: null, paid: null, church_ok: null, church_note: '', opened: null, close_on: null, closed: null, sent: null, purged: null, trimmed: null, created: iso(12 - no), surveys: [], job: null
   }, extra);
   const survey = (o, kind, n, skip) => ({ id: 'demo-s' + o.no + '-' + kind, kind, small: (o.expected[kind] || 0) < 30, n, skip: !!skip, ver: 2, edited: false });
   const makeSurveys = (o, ns) => {
@@ -35,7 +36,7 @@
     o.surveys.forEach(s => { o.questions[s.kind] = copy(Q[s.kind]); });
   };
   const job = (kind, left, state, note) => ({ kind, state: state || 'wait', note: note || '', at: iso(0), left: left == null ? 1 : left });
-  const result = rev => ({ stats: { fields: FIELDS }, texts: copy(TEXTS), flags: copy(FLAGS), rev, pdf_rev: rev, pages: 11, updated: iso(0) });
+  const result = rev => ({ stats: { fields: FIELDS }, texts: copy(TEXTS), flags: copy(FLAGS), rev, pdf_rev: rev, pages: 11, updated: iso(0), lecture_ok: true, lecture: null });
 
   const items = mode === 'empty' ? [] : (() => {
     const all = { product: 'all', audience: '', dept: '', price: 29900, expected: { A: 90, B: 30, C: 15 } };
@@ -59,7 +60,16 @@
     const o1 = order(1, '산마루교회', 'cancelled', { product: 'B', audience: '', dept: '', expected: { B: 20 } });
     makeSurveys(o1);
     [o3, o4, o5, o6, o7, o8, o1].forEach((o, i) => { o.code = 'K00' + (i + 1) + '-1'; });
-    return [o9, o8, o7, o6, o5, o4, o3, o2, o1];
+    // 강의 자료를 이미 만든 의뢰, 13개월이 지나 보고서를 지운 의뢰
+    const o10 = order(10, '솔바람교회', 'sent', { audience: 'young', dept: '청년부', expected: { dept: 25 }, lecture: true, paid: iso(50), church_ok: iso(49), opened: iso(49), close_on: kday(-20), closed: iso(20), sent: iso(15), created: iso(55),
+      job: q.has('lecturefail') ? job('lecture', 0, 'fail', '알 수 없는 오류예요(TimeoutError).') : null });
+    makeSurveys(o10, { dept: 22 });
+    o10.result = Object.assign(result(1), { lecture: { at: iso(10), rev: 1, left: [] } });
+    const o11 = order(11, '큰바위교회', 'sent', { name: '', email: '', phone: '', paid: iso(430), church_ok: iso(429), opened: iso(429), close_on: kday(-410), closed: iso(410), sent: iso(405), purged: iso(375), trimmed: iso(10), created: iso(440) });
+    makeSurveys(o11, { dept: 20 });
+    o11.result = { stats: {}, texts: {}, flags: [], rev: 1, pdf_rev: null, pages: null, updated: iso(405), lecture_ok: true, lecture: null };
+    o10.code = 'K009-1'; o11.code = 'K010-1';
+    return [o11, o10, o9, o8, o7, o6, o5, o4, o3, o2, o1];
   })();
 
   // 교회 관리 번호: 수락된 의뢰에서 만들고, 새벽별교회(예전에 청년부가 의뢰)를 하나 더 둔다
@@ -73,11 +83,16 @@
     .map(c => { delete c.no; return c; });
 
   const row = o => { const r = copy(o); delete r.questions; delete r.result; return r; };
-  const full = o => Object.assign(row(o), o.status === 'new' ? { churches: churchList(o) } : {}, {
+  const full = o => {
+    const r = Object.assign(row(o), o.status === 'new' ? { churches: churchList(o) } : {}, {
     questions: o.questions ? copy(o.questions) : null,
     links: o.status === 'open' ? o.surveys.reduce((m, s) => { m[s.kind] = 'demo-link-' + s.id; return m; }, {}) : null,
     result: o.result ? copy(o.result) : null
-  });
+    });
+    if (r.result && q.has('nopool')) Object.assign(r.result, { lecture_ok: false, lecture: null });
+    if (r.result && q.has('oldsql')) { delete r.result.lecture_ok; delete r.result.lecture; }
+    return r;
+  };
   const find = id => { const o = items.find(x => x.id === id); if (!o) throw bad('의뢰를 찾지 못했어요.'); return o; };
   const bySurvey = id => {
     for (const o of items) { const s = o.surveys.find(x => x.id === id); if (s) return { o, s }; }
@@ -93,6 +108,7 @@
     if (j.kind === 'render' && o.result) o.result.pdf_rev = o.result.rev;
     if (j.kind === 'mail_send') { o.status = 'sent'; o.sent = iso(0); }
     if (j.kind === 'analyze') { o.status = 'draft'; o.result = result((o.result ? o.result.rev : 0) + 1); }
+    if (j.kind === 'lecture' && o.result) { o.result.lecture = { at: iso(0), rev: o.result.rev, left: [] }; o.job = job('mail_lecture'); }
   }
   function tryOpen(o) {
     if (o.status === 'accepted' && o.paid && o.church_ok) { o.status = 'open'; o.opened = iso(0); o.close_on = kday(o.days); o.job = job('mail_open'); }
@@ -158,6 +174,14 @@
       if (!o.result) throw bad('아직 해설이 없어요.');
       if (a.p_rev !== o.result.rev) throw bad('다른 곳에서 먼저 고쳤어요. 다시 열어 주세요.');
       o.result.texts = copy(a.p_texts); o.result.rev++; o.job = job('render', 0);
+      return full(o);
+    }
+    if (fn === 'lecture') {
+      if (o.status !== 'sent') throw bad('보고서를 보낸 뒤에 만들 수 있어요.');
+      if (o.trimmed) throw bad('13개월이 지나 보고서를 지웠어요.');
+      if (!o.result || !o.result.lecture_ok) throw bad('응답이 적거나 예전에 만든 보고서라 강의에서 이야기할 결과가 없어요.');
+      if (o.job && (o.job.kind === 'lecture' || o.job.kind === 'mail_lecture') && o.job.state !== 'fail') throw bad('이미 만들고 있어요.');
+      o.job = job(!o.result.lecture || a.p_new ? 'lecture' : 'mail_lecture');
       return full(o);
     }
     if (fn === 'accept') {
