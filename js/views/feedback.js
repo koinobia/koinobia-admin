@@ -4,6 +4,7 @@
 (function () {
   const { el, toast } = UI;
   const STEPS = [50, 100, 200];
+  const APP = { koide: '코이데', dokima: '도키마' };   // 의견을 보내는 앱(dokima 002). 옛 서버는 앱 이름을 주지 않는다
 
   function when(v) {
     const d = new Date(v);
@@ -58,7 +59,7 @@
 
     function card(it) {
       const kids = [
-        el('div', { class: 'aa-head' }, el('span', { class: 'own-tag' }, it.kind || '의견'),
+        el('div', { class: 'aa-head' }, el('span', { class: 'own-tag' }, it.kind || '의견'), APP[it.app] ? el('span', { class: 'own-tag' }, APP[it.app]) : null,
           !it.read ? el('span', { class: 'ch-todo' }, '안 읽음') : null,
           el('span', { class: 'hint fb-when' }, when(it.at))),
         el('p', { class: 'fb-text' }, String(it.text || '')),
