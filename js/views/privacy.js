@@ -5,7 +5,7 @@
   const { el, toast } = UI;
   const KINDS = ['열람', '정정', '삭제', '처리 정지', '동의 철회', '기타'];
   const STATUS = ['새로', '처리 중', '끝남'];
-  const APP = { koide: '코이데', didako: '디다코', email: '이메일로 받음' };
+  const APP = { koide: '코이데', didako: '디다코', dokima: '도키마', email: '이메일로 받음' };
   const PROV = { kakao: '카카오', google: '구글', apple: 'Apple' };
 
   const md = v => { const d = new Date(v); return isNaN(d) ? '-' : (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
@@ -132,7 +132,7 @@
       return el('div', { class: 'card aa-card' + (!future && v.ver !== t.current ? ' stopped' : '') },
         el('div', { class: 'aa-head' }, el('b', null, ymdKo(v.ver) + ' 판'), v.ver === t.current ? el('span', { class: 'own-tag' }, '지금') : future ? el('span', { class: 'ch-todo warn' }, '예정') : null),
         v.note ? el('p', { class: 'fb-text' }, String(v.note)) : null,
-        el('p', { class: 'hint' }, '동의 ' + (Number(v.agreed) || 0) + '개 (코이데에서 ' + (Number(v.koide) || 0) + ', 디다코에서 ' + (Number(v.didako) || 0) + ')'));
+        el('p', { class: 'hint' }, '동의 ' + (Number(v.agreed) || 0) + '개 (코이데에서 ' + (Number(v.koide) || 0) + ', 디다코에서 ' + (Number(v.didako) || 0) + ', 도키마에서 ' + (Number(v.dokima) || 0) + ')'));
     })));
     kids.push(lookup(st, redraw));
     return el('section', { class: 'pv-part' }, ...kids);

@@ -3,7 +3,7 @@
    신고는 [공동체], 이름 없는 의견은 [의견함]에 그대로 두고 여기서는 숫자와 길만 보인다(겹치지 않게). */
 (function () {
   const { el, toast } = UI;
-  const APP = { koide: '코이데', didako: '디다코' };
+  const APP = { koide: '코이데', didako: '디다코', dokima: '도키마' };
   const PLACE = { note: '노트', church: '교회', community: '공동체' };
   const PROV = { kakao: '카카오', google: '구글', apple: 'Apple', email: '이메일' };
   const STEPS = [50, 100, 200];
@@ -86,7 +86,7 @@
         ...[['open', '답 기다림', c.open], ['answered', '답함', c.answered], ['closed', '닫음', c.closed]].map(([v, name, n]) =>
           el('button', { class: 'btn small ghost', type: 'button', 'aria-pressed': String(st.status === v), disabled: st.busy, onclick: () => pick('status', v) }, name + ' ' + (Number(n) || 0)))));
       kids.push(el('div', { class: 'aa-acts fb-bar', role: 'group', 'aria-label': '앱' },
-        ...[['', '두 앱'], ['koide', '코이데'], ['didako', '디다코']].map(([v, name]) =>
+        ...[['', '모든 앱'], ['koide', '코이데'], ['didako', '디다코'], ['dokima', '도키마']].map(([v, name]) =>
           el('button', { class: 'btn small ghost', type: 'button', 'aria-pressed': String(st.app === v), disabled: st.busy, onclick: () => pick('app', v) }, name))));
       if (st.err) kids.push(el('p', { class: 'aa-err', role: 'alert' }, st.err));
       const items = st.data.items || [];
