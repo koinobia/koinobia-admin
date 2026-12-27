@@ -114,6 +114,9 @@
     const sec = el('section', null);
     const listBox = el('div', { class: 'cm-listbox' });
     const redraw = () => sec.replaceChildren(...build().filter(x => x != null));
+    // 새 신고 숫자(오늘 화면과 메뉴의 표시): 세 앱을 더한다
+    const tell = () => { if (ctx.changed) ctx.changed(((st.reports && st.reports.items) || []).reduce((n, i) => n + num(i.new_count), 0) + dok.count()); };
+    const dok = Views.dokima.make(d.dokima, tell);
     const keyOf = it => (it.app || 'koide') + ':' + it.community_id;
     const rowKey = c => c.app + ':' + c.id;
 
@@ -137,7 +140,7 @@
       try {
         const r = await Promise.all([api.communityHealth(), api.communityReports()]);
         st.health = r[0]; st.reports = r[1];
-        if (ctx.changed) ctx.changed((st.reports.items || []).reduce((n, i) => n + num(i.new_count), 0));
+        tell();
       } catch (e) { toast(e.message || '목록을 새로 받지 못했어요.'); }
       for (const k of Object.keys(st.open)) {
         const cur = st.open[k], id = k.slice(k.indexOf(':') + 1);
@@ -295,13 +298,14 @@
     function build() {
       const items = (st.reports && st.reports.items) || [];
       const kids = [UI.withInfo(el('h1', null, '공동체'), [
-        '코이데와 디다코의 공동체예요. 줄을 누르면 신고 글과 [닫기]가 나와요.',
+        '코이데와 디다코의 공동체예요. 도키마의 공동체와 교회는 맨 아래에 있어요. 줄을 누르면 신고 글과 [닫기]가 나와요.',
         '모임장 계정의 이메일은 운영자에게만 보여요. 회원 이름과 기도제목은 서버가 주지 않아요.',
         '신고 글에는 이름이 적혀 있을 수 있어서 복사나 저장 기능을 두지 않았어요.'])];
       // 신고가 있으면 맨 위에 둔다(하루 안에 확인)
-      kids.push(UI.withInfo(el('p', { class: 'eyebrow' }, '신고가 들어온 공동체'), '코이데와 디다코를 함께 보여 주고, 오래된 신고가 위에 와요. 신고는 하루 안에 확인해 주세요. 확인한 신고는 [새 신고 확인했어요]로 처리함으로 바꾸고, 문제가 있는 지체는 [이 지체 내보내기], 공동체 자체가 문제면 [닫기]를 써요.'));
-      if (!items.length) kids.push(el('div', { class: 'card' }, el('p', { class: 'msg' }, '새 신고가 없어요.')));
-      else kids.push(el('div', { class: 'aa-grid' }, ...items.map(reportCard)));
+      kids.push(UI.withInfo(el('p', { class: 'eyebrow' }, '신고가 들어온 공동체'), '코이데와 디다코를 함께 보여 주고 도키마는 그 아래에 이어져요. 오래된 신고가 위에 와요. 신고는 하루 안에 확인해 주세요. 확인한 신고는 [새 신고 확인했어요]로 처리함으로 바꾸고, 문제가 있는 지체는 [이 지체 내보내기], 공동체 자체가 문제면 [닫기]를 써요.'));
+      if (!items.length && !dok.count()) kids.push(el('div', { class: 'card' }, el('p', { class: 'msg' }, '새 신고가 없어요.')));
+      else if (items.length) kids.push(el('div', { class: 'aa-grid' }, ...items.map(reportCard)));
+      kids.push(dok.top);
       if (st.reports && st.reports.missingDidako) kids.push(el('p', { class: 'hint' }, '디다코 공동체 신고는 디다코 서버 SQL 042를 넣으면 함께 보여요.'));
 
       kids.push(UI.withInfo(el('p', { class: 'eyebrow' }, '지금 상태'), st.list ? '앱마다 공동체 수의 합계예요. 함께하는 사람은 열린 공동체에 들어와 있는 사람을 모두 더한 수예요(한 사람이 두 곳에 있으면 두 번 세요). 닫은 공동체는 30일 뒤 지워져서 그 뒤에는 세지 않아요.' : '코이데 공동체 합계예요.'));
@@ -316,7 +320,7 @@
           listBox);
         drawList();
       }
-      kids.push(finder());
+      kids.push(finder(), ...dok.list());
       return kids;
     }
 

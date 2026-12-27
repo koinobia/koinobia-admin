@@ -28,7 +28,7 @@
     return Math.max(0, Math.round((day0 - d) / 864e5));
   }
   // 교회를 만든 뒤 신청한 분께 보낼 안내 글. 연락처·목사님 이름은 넣지 않는다(교회 이름과, 알 때만 코드)
-  const APPNAME = { koide: '코이데', didako: '디다코' };
+  const APPNAME = { koide: '코이데', didako: '디다코', dokima: '도키마' };
   function welcomeText(name, code, admin, app) {
     const an = APPNAME[app] || '코이데';
     return ['안녕하세요, 코이노비아입니다.',

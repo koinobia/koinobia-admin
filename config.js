@@ -4,7 +4,7 @@ window.ADMIN_CONFIG = {
   SUPABASE_URL: 'https://knzibzjnpkcpelwfqdvx.supabase.co',
   SUPABASE_KEY: 'sb_publishable_zWrybkJVwpzQ04XnUoxnSA_keakooJI',
   // 앱별 시작 주소
-  APPS: { koide: 'https://koide.koinobia.com/app/', didako: 'https://didako.koinobia.com/note/' },
+  APPS: { koide: 'https://koide.koinobia.com/app/', didako: 'https://didako.koinobia.com/note/', dokima: 'https://dokima.koinobia.com/' },
   // 이 화면의 버전. 푸터의 로그인 방법 옆 도움말 안에 보인다
-  VERSION: '2026-12-24 리포트'
+  VERSION: '2026-12-27 도키마'
 };

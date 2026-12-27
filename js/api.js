@@ -129,13 +129,15 @@
     onSlow(fn) { slowFn = fn; },
     onSignedOut(fn) { outFn = fn; },
     me: () => rpc('admin_me'),
-    // 오늘 할 일. 새 신고 숫자에는 디다코 공동체 신고(gbs 042)를 더한다. 디다코 서버 SQL이 없으면 코이데 숫자만 쓴다
+    // 오늘 할 일. 새 신고 숫자에는 디다코 공동체 신고(gbs 042)와 도키마 신고(dokima 004)를 더한다. 디다코 서버 SQL이 없으면 코이데 숫자만 쓴다
     today: async () => {
       const t = await rpc('admin_today');
       try {
         const d = await rpc('didako_admin_cm_reports');
         t.reports_new = (Number(t.reports_new) || 0) + ((d && d.items) || []).reduce((n, i) => n + (Number(i.new_count) || 0), 0);
       } catch (e) { if (e && e.code === 'login') throw e; }
+      // 도키마 공동체와 교회의 새 신고(dokima 004)
+      try { const k = await rpc('dokima_admin_group_list', { p_q: null }); t.reports_new = (Number(t.reports_new) || 0) + (Number(k && k.reports_new) || 0); } catch (e) { if (e && e.code === 'login') throw e; }
       // 답 기다리는 문의(pray-for 057). 서버 SQL이 없으면 숫자를 붙이지 않는다
       try { const c = await rpc('admin_inquiry_count'); t.inquiry_open = Number(c && c.open) || 0; } catch (e) { if (e && e.code === 'login') throw e; }
       // 개인정보 요청·앱 오류 숫자(061). 서버 SQL 061이 없으면 숫자 없이 그린다
@@ -294,6 +296,9 @@
     // 신고 처리(코이데 050, 디다코 042): 새 신고를 처리함으로 바꾸기, 신고된 지체(모임장 제외) 내보내기
     communityReportDone: (id, app) => rpc(app === 'didako' ? 'didako_admin_cm_report_done' : 'admin_community_report_done', { p_id: id }),
     communityMemberRemove: (id, member, app) => rpc(app === 'didako' ? 'didako_admin_cm_member_remove' : 'admin_community_member_remove', { p_id: id, p_member: member }),
+    // 도키마의 공동체와 교회(dokima 004). q는 이름 일부. 이름과 점수는 오지 않고, what은 닫음·열림·처리함이다
+    dokimaGroups: q => rpc('dokima_admin_group_list', { p_q: q || null }),
+    dokimaGroupSet: (id, what) => rpc('dokima_admin_group_set', { p_id: id, p_what: what }),
     dbSize: () => rpc('admin_db_size'),
     // 서버 상태(058): DB·파일 용량, 계정 수, 마지막으로 앱을 쓴 때, 접속 수, 자동 작업 실패, 앱 오류 사건 수, 밀린 알림. 숫자와 상태만 온다(사람 번호·이메일 없음)
     serverStatus: () => rpc('admin_server_status'),
