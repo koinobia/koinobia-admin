@@ -200,6 +200,10 @@
     { id: 'k1', kind: '교회', name: '샘물교회', status: '열림', ends_on: null, created_at: hAgo(30), depts: 3, members: 41, waiting: 2, leader_email: 'study.demo@example.com', reports: [{ id: 2, at: hAgo(5), reason: '이름이나 글이 맞지 않아요', note: '<b>부서</b> 이름이 이상해요.', status: '새로', where: '청년부' }] },
     { id: 'k2', kind: '공동체', name: '청년 성경공부', status: '열림', ends_on: dayStr(60), created_at: hAgo(80), depts: 0, members: 7, waiting: 0, leader_email: 'leader.demo@example.com', reports: [] },
     { id: 'k3', kind: '공동체', name: '<i>새벽</i> 모임', status: '닫음', ends_on: null, created_at: hAgo(200), depts: 0, members: 3, waiting: 0, leader_email: 'dawn.demo@example.com', reports: [{ id: 1, at: hAgo(190), reason: '그 밖', note: '', status: '처리함', where: '<i>새벽</i> 모임' }] }];
+  // 텔리오의 공동체와 교회(prokope 002). ?demo&notl 이면 함수가 서버에 아직 없는 모양
+  const tls = mode === 'empty' ? [] : [
+    { id: 't1', kind: '교회', name: '샘물교회', status: '열림', created_at: hAgo(20), depts: 4, members: 52, waiting: 3, leader_email: 'telio.demo@example.com', reports: [{ id: 1, at: hAgo(3), reason: '그 밖', note: '보낸 목표가 모임과 맞지 않아요.', status: '새로', where: '청년부' }] },
+    { id: 't2', kind: '공동체', name: '목요 아침 모임', status: '열림', created_at: hAgo(60), depts: 0, members: 12, waiting: 1, leader_email: 'morning.demo@example.com', reports: [] }];
   const tokens = { 'demo-token': 'g1' };
   const reportItems = (store, hide) => hide ? [] : Object.values(store).map(c => {
     const nw = c.reports.filter(r => r.status === '새로');
@@ -725,6 +729,15 @@
         if (name === 'dokima_admin_group_list') return ok({ items: JSON.parse(JSON.stringify(dks.filter(c => !a.p_q || c.name.includes(a.p_q)))), reports_new: dks.reduce((n, c) => n + c.reports.filter(r => r.status === '새로').length, 0) });
         if (name === 'dokima_admin_group_set') {
           const c = dks.find(x => x.id === a.p_id);
+          if (!c) throw bad('찾을 수 없어요.');
+          if (a.p_what !== '처리함') c.status = a.p_what;
+          if (a.p_what !== '열림') c.reports.forEach(r => { r.status = '처리함'; });
+          return ok({ ok: true });
+        }
+        if (/^telio_admin_group_/.test(name) && q.has('notl')) throw err('PGRST202', 'function not found', 404);
+        if (name === 'telio_admin_group_list') return ok({ items: JSON.parse(JSON.stringify(tls.filter(c => !a.p_q || c.name.includes(a.p_q)))), reports_new: tls.reduce((n, c) => n + c.reports.filter(r => r.status === '새로').length, 0) });
+        if (name === 'telio_admin_group_set') {
+          const c = tls.find(x => x.id === a.p_id);
           if (!c) throw bad('찾을 수 없어요.');
           if (a.p_what !== '처리함') c.status = a.p_what;
           if (a.p_what !== '열림') c.reports.forEach(r => { r.status = '처리함'; });
