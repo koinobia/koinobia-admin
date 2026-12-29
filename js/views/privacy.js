@@ -5,7 +5,7 @@
   const { el, toast } = UI;
   const KINDS = ['열람', '정정', '삭제', '처리 정지', '동의 철회', '기타'];
   const STATUS = ['새로', '처리 중', '끝남'];
-  const APP = { koide: '코이데', didako: '디다코', dokima: '도키마', email: '이메일로 받음' };
+  const APP = { koide: '코이데', didako: '디다코', dokima: '도키마', telio: '텔리오', email: '이메일로 받음' };
   const PROV = { kakao: '카카오', google: '구글', apple: 'Apple' };
 
   const md = v => { const d = new Date(v); return isNaN(d) ? '-' : (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };

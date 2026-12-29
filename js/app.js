@@ -238,8 +238,10 @@
         // 목록(062)은 못 받으면 그 칸에만 안내를 두고, 합계·신고는 예전처럼 보인다
         const r = await Promise.all([api.communityHealth(), api.communityReports(), api.communityList({ limit: Views.community.SIZE }).catch(e => (e && (e.code === 'login' || e.code === 'forbidden' || e.code === 'mfa') ? Promise.reject(e)
           : { error: e.code === 'sql' ? '공동체 목록은 서버 SQL 062를 넣으면 보여요. pray-for docs/setup.md 65장을 보세요.' : (e.message || '목록을 불러오지 못했어요.') })), api.dokimaGroups().catch(e => (e && (e.code === 'login' || e.code === 'forbidden' || e.code === 'mfa') ? Promise.reject(e)
-          : { error: e.code === 'sql' ? '도키마 서버 SQL 004를 넣으면 보여요. dokima docs/setup.md를 보세요.' : (e.message || '목록을 불러오지 못했어요.') }))]);
-        d = { health: r[0], reports: r[1], list: r[2], dokima: r[3], ctx: { changed: n => countChanged('reports_new', n, 'community') } };
+          : { error: e.code === 'sql' ? '도키마 서버 SQL 004를 넣으면 보여요. dokima docs/setup.md를 보세요.' : (e.message || '목록을 불러오지 못했어요.') })),
+          api.telioGroups().catch(e => (e && (e.code === 'login' || e.code === 'forbidden' || e.code === 'mfa') ? Promise.reject(e)
+          : { error: e.code === 'sql' ? '텔리오 서버 SQL 002를 넣으면 보여요. prokope docs/setup.md를 보세요.' : (e.message || '목록을 불러오지 못했어요.') }))]);
+        d = { health: r[0], reports: r[1], list: r[2], dokima: r[3], telio: r[4], ctx: { changed: n => countChanged('reports_new', n, 'community') } };
       } catch (e) { return my === S.seq && fail(e); }
       if (my !== S.seq) return;
       body = Views.community.render(d);

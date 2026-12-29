@@ -71,7 +71,7 @@
       if (action === 'church-plan' && (m = /^(.+?)=(.+)$/.exec(x))) return (cname(m[1]) || m[1]) + ' ' + PLAN_ARROW + ' ' + m[2].replace('~', ', ~ ');
       if (action === 'church-delete' || action === 'apply-delete') { m = /^(?:kind|status)=(.*)$/.exec(x); return m ? m[1] : x; }
       if (action === 'account_delete' && (m = /^provider=(.*)$/.exec(x))) return (PROV[m[1]] || m[1]) + ' 계정';
-      if (/^(notice-add|notice-edit|inquiry-reply|inquiry-close|inquiry-reopen)$/.test(action) && (m = /^app=(\w+)$/.exec(x))) return { all: '모든 앱', koide: '코이데', didako: '디다코', dokima: '도키마' }[m[1]] || m[1];
+      if (/^(notice-add|notice-edit|inquiry-reply|inquiry-close|inquiry-reopen)$/.test(action) && (m = /^app=(\w+)$/.exec(x))) return { all: '모든 앱', koide: '코이데', didako: '디다코', dokima: '도키마', telio: '텔리오' }[m[1]] || m[1];
       if (action === 'version-set' && (m = /^app=(\w+) min=([\d.]*) latest=([\d.]*)$/.exec(x))) return (APPS[m[1]] || m[1]) + ', 최신 ' + (m[3] || '없음') + ', 꼭 ' + (m[2] || '없음');
       if (/^(church-create|church-rename|code-add|code-stop|code-open|invite)$/.test(action)) return cname(x) || x;
       return x;

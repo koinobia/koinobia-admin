@@ -3,7 +3,7 @@
    신고는 [공동체], 이름 없는 의견은 [의견함]에 그대로 두고 여기서는 숫자와 길만 보인다(겹치지 않게). */
 (function () {
   const { el, toast } = UI;
-  const APP = { koide: '코이데', didako: '디다코', dokima: '도키마' };
+  const APP = { koide: '코이데', didako: '디다코', dokima: '도키마', telio: '텔리오' };
   const PLACE = { note: '노트', church: '교회', community: '공동체' };
   const PROV = { kakao: '카카오', google: '구글', apple: 'Apple', email: '이메일' };
   const STEPS = [50, 100, 200];
