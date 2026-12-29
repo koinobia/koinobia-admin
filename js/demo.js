@@ -139,6 +139,7 @@
   const fbAll = mode === 'empty' ? [] : [
     { id: 5, app: 'koide', at: '2026-11-19T08:10:00+09:00', kind: '불편해요', text: '글씨가 <b>너무 작아서</b> 읽기 힘들어요.\n두 번째 줄도 줄바꿈이 보여야 해요.', named: true, nick: '<i>예시</i>님', ver: 'v2026-11-18', width: 360, read: false },
     { id: 4, app: 'dokima', at: '2026-11-18T21:40:00+09:00', kind: '이랬으면', text: '이야기를 소리로도 듣고 싶어요.', named: false, nick: '', ver: 'v2026-11-18', width: 390, read: false },
+    { id: 6, app: 'telio', at: '2026-11-18T20:10:00+09:00', kind: '이랬으면', text: '목표를 분기마다 다시 보고 싶어요.', named: false, nick: '', ver: 'v2026-11-18', width: 390, read: false },
     { id: 3, at: '2026-11-17T12:00:00+09:00', kind: '고마워요', text: '매일 잘 쓰고 있어요. 고맙습니다.', named: false, nick: '', ver: 'v2026-11-10', width: 1280, read: true },
     { id: 2, at: '2026-11-15T09:00:00+09:00', kind: '불편해요', text: '알림이 늦게 와요.', named: true, nick: '시험', ver: 'v2026-11-10', width: 412, read: true },
     { id: 1, at: '2026-11-12T17:30:00+09:00', kind: '이랬으면', text: '다른 사람 기도제목을 한눈에 보고 싶어요.', named: false, nick: '', ver: 'v2026-11-01', width: 375, read: true }
@@ -611,7 +612,8 @@
     { id: 'q2', app: 'didako', place: 'community', at: nqDay(-1).toISOString(), body: '<i>모임장</i>을 다른 분께 넘기고 싶어요. 어디서 하나요?', ver: '', email: 'leader.demo@example.com', provider: 'google', reply: null, replied_at: null, seen: false, closed: false },
     { id: 'q3', app: 'koide', place: 'church', at: nqDay(-6).toISOString(), body: '교회 코드를 잃어버렸어요.', ver: '', email: 'park.demo@example.com', provider: 'apple', reply: '교회 관리자께 여쭤 보시면 더보기에서 코드를 다시 볼 수 있어요.', replied_at: nqDay(-5).toISOString(), seen: true, closed: false },
     { id: 'q4', app: 'didako', place: 'note', at: nqDay(-12).toISOString(), body: '고마워요!', ver: '', email: '', provider: 'kakao', reply: null, replied_at: null, seen: false, closed: true },
-    { id: 'q5', app: 'dokima', place: '', at: nqDay(-2).toISOString(), body: '모의고사를 다시 볼 수 있나요?', ver: '', email: 'study.demo@example.com', provider: 'google', reply: null, replied_at: null, seen: false, closed: false }
+    { id: 'q5', app: 'dokima', place: '', at: nqDay(-2).toISOString(), body: '모의고사를 다시 볼 수 있나요?', ver: '', email: 'study.demo@example.com', provider: 'google', reply: null, replied_at: null, seen: false, closed: false },
+    { id: 'q6', app: 'telio', place: '', at: nqDay(-1).toISOString(), body: '지난해 목표도 다시 볼 수 있나요?', ver: '', email: 'year.demo@example.com', provider: 'kakao', reply: null, replied_at: null, seen: false, closed: false }
   ];
   const vers = [{ app: 'koide', platform: 'ios', min_ver: '', latest_ver: '1.1', store_url: '', updated_at: null }, { app: 'didako', platform: 'ios', min_ver: '', latest_ver: '', store_url: '', updated_at: null }];
   const inqState = x => x.closed ? 'closed' : x.reply ? 'answered' : 'open';
@@ -792,11 +794,11 @@
               monthly: q.has('no047') ? null : { active: e ? 0 : 6, amount: e ? 0 : 85000, paid: e ? 0 : 23 }, month_start: iso(mon) });
           }
           const m = Math.min(13, Math.max(1, Number(a.p_months) || 12)), f = mode === 'empty' ? 0 : m === 1 ? 0.3 : m === 3 ? 0.6 : 1;
-          const base = { rarely: [11, 6, 5], hard: [4, 7, 8], other: [2, 1, 0], privacy: [6, 0, 1], moved: [3, 5, 0], restart: [1, 0, 6], etc: [0, 2, 0], none: [9, 8, 7] };
-          const items = Object.keys(base).map(r => { const k = Math.round(base[r][0] * f), d = Math.round(base[r][1] * f), o = Math.round(base[r][2] * f); return { reason: r, koide: hide(k), didako: hide(d), dokima: hide(o), all: hide(k + d + o) }; });
-          const tk = Object.keys(base).reduce((s, r) => s + Math.round(base[r][0] * f), 0), td = Object.keys(base).reduce((s, r) => s + Math.round(base[r][1] * f), 0), to = Object.keys(base).reduce((s, r) => s + Math.round(base[r][2] * f), 0);
+          const base = { rarely: [11, 6, 5, 2], hard: [4, 7, 8, 1], other: [2, 1, 0, 0], privacy: [6, 0, 1, 0], moved: [3, 5, 0, 0], restart: [1, 0, 6, 1], etc: [0, 2, 0, 0], none: [9, 8, 7, 3] };
+          const items = Object.keys(base).map(r => { const k = Math.round(base[r][0] * f), d = Math.round(base[r][1] * f), o = Math.round(base[r][2] * f), l = Math.round(base[r][3] * f); return { reason: r, koide: hide(k), didako: hide(d), dokima: hide(o), telio: hide(l), all: hide(k + d + o + l) }; });
+          const tk = Object.keys(base).reduce((s, r) => s + Math.round(base[r][0] * f), 0), td = Object.keys(base).reduce((s, r) => s + Math.round(base[r][1] * f), 0), to = Object.keys(base).reduce((s, r) => s + Math.round(base[r][2] * f), 0), tl = Object.keys(base).reduce((s, r) => s + Math.round(base[r][3] * f), 0);
           const from = new Date(mon); from.setMonth(from.getMonth() - (m - 1));
-          return ok({ from: iso(from), to: iso(mon), months: m, items, total: { koide: tk, didako: td, dokima: to, all: tk + td + to } });
+          return ok({ from: iso(from), to: iso(mon), months: m, items, total: { koide: tk, didako: td, dokima: to, telio: tl, all: tk + td + to + tl } });
         }
         { const nq = nqDemo(name, a); if (nq !== undefined) return ok(nq); }
         if (name === 'admin_db_size') return ok(dbSize());

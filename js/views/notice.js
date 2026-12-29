@@ -1,8 +1,8 @@
-/* 공지: 앱(코이데·디다코·도키마) 화면 맨 위에 띄울 공지를 쓰고, 고치고, 내리고, 지운다. 아래에는 아이폰 앱 업데이트 안내 기준(버전)을 정한다(서버 pray-for 057).
+/* 공지: 앱(코이데·디다코·도키마·텔리오) 화면 맨 위에 띄울 공지를 쓰고, 고치고, 내리고, 지운다. 아래에는 아이폰 앱 업데이트 안내 기준(버전)을 정한다(서버 pray-for 057).
    공지는 앱을 쓰는 모두에게 보이는 글이다(사람이 앱에 적은 기록 내용이 아니다). 글은 textContent로만 넣는다(UI.el). */
 (function () {
   const { el, toast } = UI;
-  const APP = { all: '모든 앱', koide: '코이데', didako: '디다코', dokima: '도키마' };
+  const APP = { all: '모든 앱', koide: '코이데', didako: '디다코', dokima: '도키마', telio: '텔리오' };
   const STATE = { on: '보이는 중', soon: '예정', off: '끝남' };
   const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
@@ -47,7 +47,7 @@
       return [el('div', { class: 'card aa-form nq-ed' },
         el('h2', null, e.id ? '공지 수정' : '새 공지'),
         el('p', { class: 'label' }, '보일 앱'),
-        seg('보일 앱', [['all', '모든 앱'], ['koide', '코이데'], ['didako', '디다코'], ['dokima', '도키마']], e.app, v => { e.app = v; redraw(); }, st.busy),
+        seg('보일 앱', [['all', '모든 앱'], ['koide', '코이데'], ['didako', '디다코'], ['dokima', '도키마'], ['telio', '텔리오']], e.app, v => { e.app = v; redraw(); }, st.busy),
         el('p', { class: 'label' }, '종류'),
         seg('종류', [['info', '공지'], ['warn', '중요 공지']], e.tone, v => { e.tone = v; redraw(); }, st.busy),
         el('label', { class: 'f', for: 'nq-title' }, '제목'), title, cnt1,

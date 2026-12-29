@@ -132,7 +132,7 @@
       return el('div', { class: 'card aa-card' + (!future && v.ver !== t.current ? ' stopped' : '') },
         el('div', { class: 'aa-head' }, el('b', null, ymdKo(v.ver) + ' 판'), v.ver === t.current ? el('span', { class: 'own-tag' }, '지금') : future ? el('span', { class: 'ch-todo warn' }, '예정') : null),
         v.note ? el('p', { class: 'fb-text' }, String(v.note)) : null,
-        el('p', { class: 'hint' }, '동의 ' + (Number(v.agreed) || 0) + '개 (코이데에서 ' + (Number(v.koide) || 0) + ', 디다코에서 ' + (Number(v.didako) || 0) + ', 도키마에서 ' + (Number(v.dokima) || 0) + ')'));
+        el('p', { class: 'hint' }, '동의 ' + (Number(v.agreed) || 0) + '개 (코이데에서 ' + (Number(v.koide) || 0) + ', 디다코에서 ' + (Number(v.didako) || 0) + ', 도키마에서 ' + (Number(v.dokima) || 0) + ', 텔리오에서 ' + (Number(v.telio) || 0) + ')'));
     })));
     kids.push(lookup(st, redraw));
     return el('section', { class: 'pv-part' }, ...kids);
