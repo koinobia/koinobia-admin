@@ -15,11 +15,12 @@
     { id: 3, at: iso(12), app: 'email', kind: '처리 정지', text: '이용 통계에 제 기록을 쓰지 말아 주세요.', contact: 'minseo.demo@example.com', due_on: kday(-2), status: '새로', answer: '', memo: '', done_at: null, uid: null, email: null, provider: '', gone: false },
     { id: 4, at: iso(20), app: 'koide', kind: '정정', text: '가정 이름이 틀렸어요.', contact: '', due_on: kday(-10), status: '끝남', answer: '교회 관리자에게 알려 고쳤어요.', memo: '', done_at: iso(15), uid: null, email: null, provider: '', gone: true },
     { id: 5, at: iso(1), app: 'dokima', kind: '열람', text: '', contact: '', due_on: kday(9), status: '새로', answer: '', memo: '', done_at: null, uid: '9c22e3f0-0000-0000-0000-000000000005', email: null, provider: 'google', gone: false }];
-  const vers = [{ ver: '2026-12-13', at: iso(0), note: '앱 오류 기록과 개인정보 요청함, 약관 동의 기록을 처리방침에 더했어요.', agreed: empty ? 0 : 240, koide: empty ? 0 : 131, didako: empty ? 0 : 83, dokima: empty ? 0 : 26 }];
+  const vers = [{ ver: '2026-12-13', at: iso(0), note: '앱 오류 기록과 개인정보 요청함, 약관 동의 기록을 처리방침에 더했어요.', agreed: empty ? 0 : 240, koide: empty ? 0 : 131, didako: empty ? 0 : 83, dokima: empty ? 0 : 20, telio: empty ? 0 : 6 }];
   const errs = empty ? [] : [
     { id: 1, app: 'didako', place: 'note', msg: "TypeError: Cannot read properties of undefined (reading 'length')", src: 'note/index.html:4821:33', ver: 'note-v318', platform: 'ios-app', device: 'phone', browser: 'webview', first_at: iso(3), last_at: iso(0, 1), n: 17, in_days: 12, resolved_at: null },
     { id: 2, app: 'koide', place: 'app', msg: 'ReferenceError: <글> is not defined', src: 'app/koinonia-api.js:212:9', ver: 'v335', platform: 'web', device: 'pc', browser: 'chrome', first_at: iso(6), last_at: iso(1), n: 4, in_days: 4, resolved_at: null },
-    { id: 3, app: 'didako', place: 'church', msg: 'TypeError: x is null for <메일> <숫자>', src: 'app/index.html:1904:12', ver: 'v320', platform: 'home', device: 'tablet', browser: 'safari', first_at: iso(10), last_at: iso(5), n: 2, in_days: 1, resolved_at: iso(4) }];
+    { id: 3, app: 'didako', place: 'church', msg: 'TypeError: x is null for <메일> <숫자>', src: 'app/index.html:1904:12', ver: 'v320', platform: 'home', device: 'tablet', browser: 'safari', first_at: iso(10), last_at: iso(5), n: 2, in_days: 1, resolved_at: iso(4) },
+    { id: 4, app: 'telio', place: '', msg: 'TypeError: undefined is not an object', src: 'care.js:88:12', ver: 'v21', platform: 'home', device: 'phone', browser: 'safari', first_at: iso(2), last_at: iso(1), n: 3, in_days: 3, resolved_at: null }];
   const list = () => ({ items: req.filter(r => r.status !== '끝남').sort((a, b) => a.due_on.localeCompare(b.due_on)).concat(req.filter(r => r.status === '끝남')).map(r => Object.assign({}, r)), today: kday(0) });
   const terms = () => {
     const today = kday(0), cur = vers.filter(v => v.ver <= today).sort((a, b) => b.ver.localeCompare(a.ver))[0];
@@ -47,7 +48,7 @@
     if (name === 'admin_terms_version_add') {
       if (!a.p_ver || a.p_ver < kday(0)) throw bad('시행일은 오늘이나 그 뒤로 골라 주세요.');
       if (vers.some(v => v.ver >= a.p_ver)) throw bad('이미 그날이나 그 뒤의 판이 있어요.');
-      vers.push({ ver: a.p_ver, at: new Date().toISOString(), note: a.p_note, agreed: 0, koide: 0, didako: 0, dokima: 0 });
+      vers.push({ ver: a.p_ver, at: new Date().toISOString(), note: a.p_note, agreed: 0, koide: 0, didako: 0, dokima: 0, telio: 0 });
       return terms();
     }
     if (name === 'admin_terms_lookup') {

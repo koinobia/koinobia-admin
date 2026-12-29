@@ -4,7 +4,7 @@
 (function () {
   const { el, toast } = UI;
   const STEPS = [50, 100, 200];
-  const APP = { koide: '코이데', dokima: '도키마' };   // 의견을 보내는 앱(dokima 002). 옛 서버는 앱 이름을 주지 않는다
+  const APP = { koide: '코이데', dokima: '도키마', telio: '텔리오' };   // 의견을 보내는 앱(dokima 002, prokope 004). 옛 서버는 앱 이름을 주지 않는다
 
   function when(v) {
     const d = new Date(v);
