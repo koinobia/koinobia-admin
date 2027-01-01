@@ -141,7 +141,7 @@
     if (q.has('noreport')) throw Object.assign(new Error('not found'), { message: 'not found', code: 'PGRST202', status: 404 });
     const fn = name.slice('admin_report_'.length);
     if (fn === 'list') {
-      return { items: items.map(row), accepting: setting.accepting === 'on', worker_key: !q.has('noworker'),
+      return { items: items.map(row), accepting: setting.accepting === 'on', t_accepting: setting.t_accepting === 'on', worker_key: !q.has('noworker'),
         worker_seen: q.has('noworker') ? null : q.has('oldworker') ? iso(1) : iso(0) };
     }
     if (fn === 'setting_get') return copy(setting);
