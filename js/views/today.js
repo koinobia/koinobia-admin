@@ -14,7 +14,7 @@
 
   // 이용 통계 이상 신호(040): 말과 일수만 보인다. 사람 수·그래프는 이용 통계 메뉴에서 본다.
   // alerts: 서버 결과 | 'sql'(040이 아직 없음) | null(다른 이유로 못 받음: 구역을 그리지 않는다)
-  const APP_NAME = { koide: '코이데', didako: '디다코', telio: '텔리오' };
+  const APP_NAME = { koide: '코이데', didako: '디다코', dokima: '도키마', telio: '텔리오' };
   const TABS = ['glance', 'feature', 'flow', 'back', 'time', 'device'];
   function alertText(a) {
     const app = APP_NAME[a.app] || '앱';

@@ -3,8 +3,8 @@
 (function () {
   const { el } = UI;
   const C = Charts;
-  const APPS = [['', '전체'], ['koide', '코이데'], ['didako', '디다코'], ['telio', '텔리오']];
-  const APP_NAME = { koide: '코이데', didako: '디다코', telio: '텔리오' };
+  const APPS = [['', '전체'], ['koide', '코이데'], ['didako', '디다코'], ['dokima', '도키마'], ['telio', '텔리오']];
+  const APP_NAME = { koide: '코이데', didako: '디다코', dokima: '도키마', telio: '텔리오' };
   const TABS = [['glance', '한눈에'], ['feature', '기능'], ['flow', '흐름'], ['back', '다시 오는 사람'], ['time', '시간'], ['device', '기기·앱'], ['research', '연구'], ['summary', '요약 한 장']];
   const FLOWS = [
     { app: 'koide', name: '코이데 노트 첫 기도', steps: ['note.open', 'note.item-add', 'note.pray-start', 'note.pray-done'], note: '활성화율: 처음 노트를 열고 이 기간 안에 기도하기를 마친 사람의 비율이에요.' },
@@ -13,7 +13,8 @@
     { app: 'koide', name: '코이데 공동체', steps: ['community.list', 'community.create', 'community.invite-create', 'community.first-topic'], note: '공동체를 만들고 초대한 뒤 첫 기도제목을 올린 흐름이에요.' },
     { app: 'didako', name: '디다코 노트', steps: ['note.open', 'note.answer'], note: '노트를 열고 오늘의 질문에 대답을 남긴 흐름이에요.' },
     { app: 'didako', name: '디다코 공동체', steps: ['cm.open', 'cm.keep-sentence', 'cm.reflect'], note: '공동체를 열고 오늘 남길 한 문장을 쓴 뒤 돌아보기까지 남긴 흐름이에요.' },
-    { app: 'didako', name: '디다코 교회', steps: ['church.open', 'church.keep-sentence', 'church.reflect'], note: '교회를 열고 오늘 남길 한 문장을 쓴 뒤 돌아보기까지 남긴 흐름이에요.' }
+    { app: 'didako', name: '디다코 교회', steps: ['church.open', 'church.keep-sentence', 'church.reflect'], note: '교회를 열고 오늘 남길 한 문장을 쓴 뒤 돌아보기까지 남긴 흐름이에요.' },
+    { app: 'dokima', name: '도키마 오늘의 학습', steps: ['note.open', 'note.story-done', 'note.solve-done'], note: '노트를 열고 오늘의 이야기를 마친 뒤 문항을 더 푼 흐름이에요.' }
   ];
   const S = { app: '', days: 30, tab: 'glance', grain: 'day', nrGrain: 'week', kind: '', months: 6, flow: 0, fdays: 7, custom: ['', '', '', '', '', '', '', ''], customGo: null, cross: '', fkind: 'action', fsort: 'adj', fhide: false, seg: 'device', segm: 'ret', seq: 0 };
   // 마지막으로 고른 앱·기간·탭은 이 기기에 기억한다(저장이 안 되어도 화면은 그대로 쓴다)

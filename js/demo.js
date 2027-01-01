@@ -289,7 +289,8 @@
     ['didako', 'cm.first-before', '이번 주의 질문 펴 보기(전)', 'action'], ['didako', 'cm.first-after', '이번 주의 질문 펴 보기(후)', 'action'], ['didako', 'cm.quiz-done', '오늘의 말씀 퀴즈 풀기', 'action'], ['didako', 'cm.share-done', '나눔하기 마침', 'action'],
     ['didako', 'church.first-before', '교회 이번 주의 질문 펴 보기(전)', 'action'], ['didako', 'church.first-after', '교회 이번 주의 질문 펴 보기(후)', 'action'], ['didako', 'church.quiz-done', '교회 말씀 퀴즈 풀기', 'action'], ['didako', 'church.share-done', '교회 나눔하기 마침', 'action'], ['didako', 'cm.open', '공동체 열기', 'screen'], ['didako', 'cm.keep-sentence', '오늘 남길 한 문장', 'action'], ['didako', 'cm.reflect', '돌아보기 남기기', 'action'],
     ['didako', 'church.open', '교회 열기', 'screen'], ['didako', 'church.keep-sentence', '교회 오늘 남길 한 문장', 'action'], ['didako', 'church.reflect', '교회 돌아보기 남기기', 'action'],
-    ['didako', 'didako.open', '디다코 열기', 'screen'], ['didako', 'didako.item-add', '기록 추가', 'action'], ['didako', 'didako.error-load', '불러오기 오류', 'error']
+    ['didako', 'didako.open', '디다코 열기', 'screen'], ['didako', 'didako.item-add', '기록 추가', 'action'], ['didako', 'didako.error-load', '불러오기 오류', 'error'],
+    ['dokima', 'note.open', '노트 열기', 'action'], ['dokima', 'note.diag-done', '실력 진단 마치기', 'action'], ['dokima', 'note.story-done', '오늘의 이야기 마치기', 'action'], ['dokima', 'note.solve-done', '문항 더 풀기 마치기', 'action']
   ];
   // ---- 연구 탭(041). ?demo&no041 이면 함수가 없는 모양. 로그 추가는 메모리에만 반영한다 ----
   const TRIG = { 'note.open': '노트 화면이 열릴 때', 'note.pray-done': '기도하기 끝 화면에서 마침을 누를 때', 'church.open': '교회 화면이 열릴 때', 'cm.keep-sentence': '오늘 남길 한 문장을 저장할 때' };
@@ -435,14 +436,14 @@
     if (/^admin_usage_(kpi|alerts|feature_return|segments|releases)$/.test(name) && q.has('no040')) throw err('PGRST202', 'not found', 404);
     if (name === 'admin_usage_kpi') {
       const app = a.p_app || '', days = Math.min(180, Math.max(7, a.p_days || 7)), bk = days <= 14 ? 1 : 7, np = Math.min(Math.ceil(2 * days / bk), 26);
-      const sc = { '': 1, koide: .62, didako: .38, telio: .08 }[app] || 1, last = new Date('2026-11-19T00:00:00Z'), day = x => d2s(new Date(last.getTime() - x * 864e5));
+      const sc = { '': 1, koide: .62, didako: .38, dokima: .12, telio: .08 }[app] || 1, last = new Date('2026-11-19T00:00:00Z'), day = x => d2s(new Date(last.getTime() - x * 864e5));
       const cnt = (key, base) => mode === 'empty' ? 0 : sm ? Math.floor(hh(key) * 5) : Math.round(base * sc * (0.85 + 0.3 * hh(key)));
       const A = [cnt('ac' + app + days, 38 * Math.sqrt(days)), cnt('ap' + app + days, 34 * Math.sqrt(days))];
       const part = (f, key) => [Math.round(A[0] * f * (.9 + .2 * hh(key + 'c'))), Math.round(A[1] * f * (.9 + .2 * hh(key + 'p')))];
       const mk2 = (v) => ({ n: v, small: false });
       const series = (f, key) => Array.from({ length: np }, (_, i) => ({ p: day((np - 1 - i) * bk), n: mode === 'empty' ? 0 : sm ? (hh(key + i) < .25 ? Math.floor(hh(key + 'v' + i) * 4) : 0) : Math.round(A[0] * f / Math.sqrt(days) * 3 * (.7 + .6 * hh(key + i))) }));
       const rate = (num, den) => ({ r: den > 0 ? Math.round(num / den * 1e4) / 1e4 : null, small: false, num: mk2(num), den: mk2(den) });
-      const AREAS = [['koide', 'note', .5], ['koide', 'community', .22], ['koide', 'church', .3], ['didako', 'note', .35], ['didako', 'community', .2], ['didako', 'church', .1]].filter(x => !app || x[0] === app);
+      const AREAS = [['koide', 'note', .5], ['koide', 'community', .22], ['koide', 'church', .3], ['didako', 'note', .35], ['didako', 'community', .2], ['didako', 'church', .1], ['dokima', 'note', .6]].filter(x => !app || x[0] === app);
       const coreN = part(.55, 'core'), tel = app === 'telio';
       const prayD = part(.7, 'pd'), prayN = [Math.round(prayD[0] * .46), Math.round(prayD[1] * .41)];
       const retD = [sm ? 3 : Math.round(A[0] * .3), sm ? 4 : Math.round(A[1] * .3)], retN = [Math.round(retD[0] * .31), Math.round(retD[1] * .27)];
@@ -451,7 +452,7 @@
         { key: 'active', better: 'up', cur: mk2(A[0]), prev: mk2(A[1]), spark: series(1, 'sa') },
         { key: 'core', better: 'up', cur: mk2(tel ? 0 : coreN[0]), prev: mk2(tel ? 0 : coreN[1]), spark: series(tel ? 0 : .55, 'sc'),
           areas: tel ? [] : AREAS.map(x => { const v = part(x[2] * .6, x[0] + x[1]); return { app: x[0], area: x[1], cur: mk2(v[0]), prev: mk2(v[1]) }; }),
-          roles: (app === 'koide' ? ['pray', 'finish'] : app === 'didako' || app === 'telio' ? ['answer', 'meditate', 'keep', 'open', 'quiz', 'share'] : ['pray', 'finish', 'answer', 'meditate', 'keep', 'open', 'quiz', 'share']).map((r, i) => { const v = part(.5 - i * .05, 'r' + r); return { role: r, cur: mk2(tel ? 0 : Math.max(0, v[0])), prev: mk2(tel ? 0 : Math.max(0, v[1])) }; }) }
+          roles: (app === 'koide' ? ['pray', 'finish'] : app === 'dokima' ? ['finish', 'answer'] : app === 'didako' || app === 'telio' ? ['answer', 'meditate', 'keep', 'open', 'quiz', 'share'] : ['pray', 'finish', 'answer', 'meditate', 'keep', 'open', 'quiz', 'share']).map((r, i) => { const v = part(.5 - i * .05, 'r' + r); return { role: r, cur: mk2(tel ? 0 : Math.max(0, v[0])), prev: mk2(tel ? 0 : Math.max(0, v[1])) }; }) }
       ];
       if (app === '' || app === 'koide') ks.push({ key: 'pray_rate', better: 'up', cur: rate(prayN[0], prayD[0]), prev: rate(prayN[1], prayD[1]),
         spark: series(1, 'sp').map(x => ({ p: x.p, r: x.n > 0 ? .3 + .3 * hh('pr' + x.p) : null, den: x.n })), den_app: 'koide' });
@@ -459,15 +460,15 @@
       ks.push({ key: 'ret28', better: 'up', cur: fl ? { r: null, small: false, num: null, den: null } : rate(retN[0], retD[0]), prev: fl ? { r: null, small: false, num: null, den: null } : rate(retN[1], retD[1]),
         spark: series(.3, 'sr').map(x => ({ p: x.p, r: x.n > 0 ? .2 + .2 * hh('rr' + x.p) : null, den: x.n })), limited: fl ? 'floor' : undefined });
       ks.push({ key: 'err', better: 'down', cur: mk2(mode === 'empty' ? 0 : sm ? 1 : Math.round(A[0] * .09)), prev: mk2(mode === 'empty' ? 0 : sm ? 0 : Math.round(A[1] * .06)), spark: series(.08, 'se') });
-      const core_defs = tel ? [] : [['koide', 'note', 'note.prayed', 'pray', '기도했어요 누름(노트)'], ['koide', 'community', 'community.prayed', 'pray', '기도했어요 누름(공동체)'], ['koide', 'church', 'church.prayed', 'pray', '기도했어요 누름(교회)'], ['didako', 'note', 'note.answer', 'answer', '오늘의 질문에 대답 남김']].filter(x => !app || x[0] === app).map(x => ({ app: x[0], area: x[1], ev: x[2], role: x[3], label: x[4] }));
+      const core_defs = tel ? [] : [['koide', 'note', 'note.prayed', 'pray', '기도했어요 누름(노트)'], ['koide', 'community', 'community.prayed', 'pray', '기도했어요 누름(공동체)'], ['koide', 'church', 'church.prayed', 'pray', '기도했어요 누름(교회)'], ['didako', 'note', 'note.answer', 'answer', '오늘의 질문에 대답 남김'], ['dokima', 'note', 'note.story-done', 'finish', '이야기 마치기'], ['dokima', 'note', 'note.solve-done', 'answer', '문항 더 풀기']].filter(x => !app || x[0] === app).map(x => ({ app: x[0], area: x[1], ev: x[2], role: x[3], label: x[4] }));
       return { app: a.p_app || null, days, version: 'm1', as_of: '2026-11-19', cur: { from: day(days - 1), to: day(0) }, prev: { from: day(2 * days - 1), to: day(days) }, core_defs, kpis: ks };
     }
     if (name === 'admin_usage_alerts') {
       const al = q.get('alert'), ap = (k, st, ld, sd) => ({ app: k, last_day: ld, silent_days: sd, recent_med: 12, base_med: 14, status: st });
       if (al === 'off') return { as_of: '2026-11-19', version: 'm1', track: 'off', apps: [], items: [{ code: 'track_off', level: 'info', app: null, value: { track: 'off' }, base: { want: 'on' }, tab: 'glance' }] };
-      if (mode === 'empty') return { as_of: '2026-11-19', version: 'm1', track: 'on', apps: ['koide', 'didako', 'telio'].map(k => ap(k, 'never', null, null)), items: [] };
-      if (al === 'none' || al === 'quiet') return { as_of: '2026-11-19', version: 'm1', track: 'on', apps: [ap('koide', 'ok', '2026-11-19', 0), ap('didako', al === 'quiet' ? 'quiet' : 'ok', '2026-11-19', 0), ap('telio', 'never', null, null)], items: [] };
-      return { as_of: '2026-11-19', version: 'm1', track: 'on', apps: [ap('koide', 'ok', '2026-11-19', 0), ap('didako', 'silent', '2026-11-15', 4), ap('telio', 'never', null, null)],
+      if (mode === 'empty') return { as_of: '2026-11-19', version: 'm1', track: 'on', apps: ['koide', 'didako', 'dokima', 'telio'].map(k => ap(k, 'never', null, null)), items: [] };
+      if (al === 'none' || al === 'quiet') return { as_of: '2026-11-19', version: 'm1', track: 'on', apps: [ap('koide', 'ok', '2026-11-19', 0), ap('didako', al === 'quiet' ? 'quiet' : 'ok', '2026-11-19', 0), ap('dokima', 'never', null, null), ap('telio', 'never', null, null)], items: [] };
+      return { as_of: '2026-11-19', version: 'm1', track: 'on', apps: [ap('koide', 'ok', '2026-11-19', 0), ap('didako', 'silent', '2026-11-15', 4), ap('dokima', 'never', null, null), ap('telio', 'never', null, null)],
         items: [{ code: 'silent', level: 'warn', app: 'didako', value: { silent_days: 4, last_day: '2026-11-15' }, base: { threshold_days: 3 }, tab: 'time' },
           { code: 'errors', level: 'warn', app: 'koide', value: { last3: 9 }, base: { base3: 1.5 }, tab: 'feature' },
           { code: 'drop', level: 'warn', app: 'koide', value: { recent_med: 3 }, base: { base_med: 9 }, tab: 'glance' }] };

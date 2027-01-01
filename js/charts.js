@@ -167,7 +167,7 @@
     const c = csvCtx() || {}, name = typeof o.csv === 'string' && o.csv ? o.csv : String(o.label || '표').slice(0, 24);
     const period = o.period || (c.from ? c.from + ' ~ ' + c.to + ' (한국 시간)' : '');
     const head = o.table.head.map(h => h || ' ');
-    Csv.download(['koinobia', 'usage', o.file || 'chart', { '전체': 'all', 코이데: 'koide', 디다코: 'didako', 텔리오: 'telio' }[c.app || '전체'], (c.from || '').replace(/-/g, ''), (c.to || '').replace(/-/g, '')].filter(Boolean).join('-'),
+    Csv.download(['koinobia', 'usage', o.file || 'chart', { '전체': 'all', 코이데: 'koide', 디다코: 'didako', 도키마: 'dokima', 텔리오: 'telio' }[c.app || '전체'], (c.from || '').replace(/-/g, ''), (c.to || '').replace(/-/g, '')].filter(Boolean).join('-'),
       ['코이노비아 이용 통계, 운영용(밖으로 내보내지 마세요)', '표: ' + name, '앱: ' + (c.app || '전체'), '기간: ' + period, '내보낸 날: ' + (c.today || ''), '지표 정의 판: ' + (c.ver || 'm1')],
       head, o.table.rows.map(r => r.map(x => x == null ? mk() : x)));
   }
