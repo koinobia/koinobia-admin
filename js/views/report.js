@@ -1,16 +1,17 @@
-/* 리포트: 교회가 의뢰한 이름 없는 설문(코이노비아 리포트)과 교육(교사 세미나 T, 리더 세미나 L)을 다룬다. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐 보낸다. 보낸 뒤에는 해설 강의 자료를 만든다.
+/* 리포트: 교회가 의뢰한 이름 없는 설문(코이노비아 리포트)과 교육(교사 세미나 T, 리더 세미나 L, 부모 세미나 P)을 다룬다. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐 보낸다. 보낸 뒤에는 해설 강의 자료를 만든다.
    담당자 연락처, 의뢰 메모, 이름 없는 응답은 화면 메모리에서만 쓴다(저장소에 적지 않는다). 글은 모두 textContent로만 넣는다(UI.el).
    교회끼리 순위나 비교는 없다. 목록은 서버가 준 순서(새 것이 위) 그대로다. */
 (function () {
   const { el, toast } = UI;
   const SITE = 'https://koinobia.com/report';
   const STATE = { new: '새 의뢰', accepted: '확인 기다림', open: '응답 받는 중', few: '응답 부족', closed: '만드는 중', draft: '읽고 보내기', sent: '보냄', rejected: '거절', cancelled: '취소' };
-  const PRODUCT = { A: '교인 전체', B: '섬기는 사람', C: '새가족', all: '교회 종합', T: '교사 세미나', L: '리더 세미나' };
+  const PRODUCT = { A: '교인 전체', B: '섬기는 사람', C: '새가족', all: '교회 종합', T: '교사 세미나', L: '리더 세미나', P: '부모 세미나' };
   // 세미나마다 다른 것. noTime은 설문에서 시간을 묻지 않는 세미나가 시간을 비웠을 때의 말이다. 주제는 koinobia-report의 report/topics, 설정 이름은 서버의 report_setting과 같다
   const SEM = {
     T: { name: '교사 세미나', field: '교사', who: '선생님', key: 't', url: 'teacher-seminar', noTime: '정하지 않음 (60분)', topic: { recall: '아이들이 기억하는 공과', wait: '묻고 기다리는 공과', plan: '공과 30분 다시 짜기', focus: '떠드는 반 이끌기',
       live: '주일에서 평일로 이어지는 공과', level: '수준이 다른 아이들과 함께 배우기', unsure: '모르는 질문을 받았을 때', stay: '새 친구가 머무는 반', absent: '오지 않는 아이에게 다가가기', parent: '부모와 함께 가르치기', begin: '처음 맡은 교사의 첫 달', last: '오래 섬기는 교사 모임' } },
-    L: { name: '리더 세미나', field: '리더', who: '리더', key: 'l', url: 'leader-seminar', noTime: '정하지 않음 (60분)', topic: { open: '말문이 열리는 모임', share: '함께 말하는 모임', seek: '함께 답을 찾는 모임', life: '생활로 이어지는 나눔', back: '본문으로 돌아오는 모임', join: '새 사람이 머무는 모임', first: '처음 맡은 리더의 첫 달', care: '힘든 이야기를 듣는 모임' } }
+    L: { name: '리더 세미나', field: '리더', who: '리더', key: 'l', url: 'leader-seminar', noTime: '정하지 않음 (60분)', topic: { open: '말문이 열리는 모임', share: '함께 말하는 모임', seek: '함께 답을 찾는 모임', life: '생활로 이어지는 나눔', back: '본문으로 돌아오는 모임', join: '새 사람이 머무는 모임', first: '처음 맡은 리더의 첫 달', care: '힘든 이야기를 듣는 모임' } },
+    P: { name: '부모 세미나', field: '부모', who: '부모님', key: 'p', url: 'parent-seminar', noTime: '정하지 않음 (60분)', topic: { talk: '아이의 말이 길어지는 대화', calm: '화가 날 때 멈추는 연습', phone: '함께 정하는 휴대폰 약속', altar: '10분 가정예배' } }
   };
   const sem = o => SEM[o.product] || null;
   const isPack = o => !!(o.kit && o.kit.pack);   // 한 해 세미나
@@ -167,7 +168,7 @@
         const t = isNaN(seen) ? '' : ' 마지막 확인: ' + md(st.list.worker_seen) + ' ' + kst(seen).toISOString().slice(11, 16);
         out.push(el('div', { class: 'card st-note bad' }, msg('일꾼이 한 시간 넘게 확인하러 오지 않았어요. 구글 클라우드의 koinobia-report에서 Cloud Run 작업 report-worker를 확인해 주세요.' + t)));
       }
-      const shut = edu ? Object.values(SEM).filter(x => !st.list[x.key + '_accepting']) : [];
+      const shut = edu ? Object.entries(SEM).filter(([k, x]) => !(st.list.fields ? st.list.fields[k] : st.list[x.key + '_accepting'])).map(([, x]) => x) : [];   // 서버는 분야마다 받는지를 fields에 담아 준다
       if (edu ? shut.length : !st.list.accepting) out.push(hint('지금은 ' + (edu && shut.length < Object.keys(SEM).length ? shut.map(x => x.field).join(', ') + ' 분야의 ' : '') + '새 의뢰를 받지 않아요. 설정에서 바꿀 수 있어요.'));
       const tab = (k, label, key) => el('button', { class: 'btn small ghost', type: 'button', 'aria-pressed': String(st[key || 'filter'] === k), onclick: () => { st[key || 'filter'] = k; redraw(); } }, label);
       if (edu) out.push(el('div', { class: 'aa-acts fb-bar', role: 'group', 'aria-label': '분야' }, tab('', '모든 분야', 'field'), ...Object.entries(SEM).map(([k, x]) => tab(k, x.field, 'field'))));
@@ -204,7 +205,7 @@
       add('담당자', o.name);
       add('이메일', o.email ? el('a', { class: 'aa-a', href: 'mailto:' + encodeURIComponent(o.email).replace(/%40/g, '@') }, o.email) : '');
       add('전화', o.phone ? el('a', { class: 'aa-a', href: 'tel:' + o.phone.replace(/[^\d+]/g, '') }, o.phone) : '');
-      add('대상 인원', ['dept', 'A', 'B', 'C', 'T', 'L'].filter(k => ex[k] != null).map(k => kindName(o, k) + ' ' + ex[k] + '명').join(', '));
+      add('대상 인원', ['dept', 'A', 'B', 'C', ...Object.keys(SEM)].filter(k => ex[k] != null).map(k => kindName(o, k) + ' ' + ex[k] + '명').join(', '));
       add('원하는 날', md(o.want));
       if (sem(o)) {
         const k = o.kit || {}, by = sem(o).who + '들 답으로 정하기';
@@ -774,7 +775,7 @@
       const set = (key, value, done) => run(async () => {
         st.setting = await api.reportSettingSet(key, value);
         st.confirm = null; delete st.form[key];
-        if (/accepting$/.test(key)) st.list = Object.assign({}, st.list, { [key]: st.setting[key] === 'on' });
+        if (/accepting$/.test(key)) st.list = Object.assign({}, st.list, { [key]: st.setting[key] === 'on' }, st.list.fields && key !== 'accepting' ? { fields: Object.assign({}, st.list.fields, { [key[0].toUpperCase()]: st.setting[key] === 'on' }) } : {});
         toast(done || '저장했어요.');
       });
       if (edu) {
