@@ -1,11 +1,14 @@
-/* 리포트: 교회가 의뢰한 이름 없는 설문(코이노비아 리포트)을 다룬다. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐 보낸다. 보낸 뒤에는 해설 강의 자료를 만든다.
+/* 리포트: 교회가 의뢰한 이름 없는 설문(코이노비아 리포트)과 교사 세미나(상품 T)를 다룬다. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐 보낸다. 보낸 뒤에는 해설 강의 자료를 만든다.
    담당자 연락처, 의뢰 메모, 이름 없는 응답은 화면 메모리에서만 쓴다(저장소에 적지 않는다). 글은 모두 textContent로만 넣는다(UI.el).
    교회끼리 순위나 비교는 없다. 목록은 서버가 준 순서(새 것이 위) 그대로다. */
 (function () {
   const { el, toast } = UI;
   const SITE = 'https://koinobia.com/report';
   const STATE = { new: '새 의뢰', accepted: '확인 기다림', open: '응답 받는 중', few: '응답 부족', closed: '만드는 중', draft: '읽고 보내기', sent: '보냄', rejected: '거절', cancelled: '취소' };
-  const PRODUCT = { A: '교인 전체', B: '섬기는 사람', C: '새가족', all: '교회 종합' };
+  const PRODUCT = { A: '교인 전체', B: '섬기는 사람', C: '새가족', all: '교회 종합', T: '교사 세미나' };
+  // 교사 세미나의 주제. koinobia-report의 report/topics와 같다
+  const TOPIC = { recall: '아이들이 기억하는 공과', wait: '묻고 기다리는 공과', plan: '공과 30분 다시 짜기', focus: '떠드는 반 이끌기' };
+  const isT = o => o.product === 'T';
   const JOB = { mail_new: '새 의뢰 알림 메일', mail_accept: '수락 안내 메일', mail_note: '고칠 것 알림 메일', mail_open: '설문 링크 메일', mail_few: '응답 부족 알림 메일',
     analyze: '계산과 해설 초안', render: 'PDF 다시 만들기', mail_draft: '초안 완성 알림 메일', mail_send: '보고서 메일', mail_reject: '거절 메일', lecture: '강의 글 쓰기', mail_lecture: '강의 자료 메일' };
   const GROUPS = [['card', '요약'], ['rec', '제안'], ['text', '해설'], ['cross', '함께 본 결과'], ['plan', '할 일'], ['etc', '기타']];
@@ -34,7 +37,7 @@
   }
   const won = n => (Number(n) || 0).toLocaleString('ko-KR') + '원';
   const product = o => (o.product === 'dept' ? '부서 리포트 (' + (o.dept || '부서') + ')' : PRODUCT[o.product] || o.product);
-  const kindName = (o, k) => (k === 'dept' ? o.dept || '부서' : PRODUCT[k] || k);
+  const kindName = (o, k) => (k === 'T' ? '선생님' : k === 'dept' ? o.dept || '부서' : PRODUCT[k] || k);
   // 수락할 때 고르는 교회 번호
   function churchLabel(c) {
     const t = Date.parse(c.last || ''), d = isNaN(t) ? null : kst(t);
@@ -57,8 +60,8 @@
         if (!o.paid) return o.church_ok ? '입금 확인하기' : '입금 확인하기 (교회 확인도 기다려요)';
         return o.church_ok ? '설문 여는 중' : '교회 확인 기다리기';
       case 'open': return sumN(o) + '명 답함, ' + md(o.close_on) + '까지';
-      case 'few': return '기간을 늘릴지 정하기';
-      case 'closed': return '보고서 만드는 중';
+      case 'few': return isT(o) ? '기간을 늘리거나 주제 고르기' : '기간을 늘릴지 정하기';
+      case 'closed': return isT(o) ? '자료 만드는 중' : '보고서 만드는 중';
       case 'draft': return pending(o, 'mail_send') ? '보내는 중' : '읽고 보내기';
       case 'sent': return pending(o, 'mail_send') ? '다시 보내는 중' : lectureJob(o) ? '강의 자료 만드는 중' : md(o.sent) + '에 보냄';
       case 'rejected': return pending(o, 'mail_reject') ? '거절 메일 보내는 중' : '할 일 없음';
@@ -86,10 +89,12 @@
       } }, '링크 복사')));
   }
 
-  function render(d) {
+  // seminar가 참이면 [교사 세미나] 메뉴다. 서버와 진행 순서는 리포트와 같고 보이는 의뢰만 나눈다
+  function render(d, seminar) {
+    const NAME = seminar ? '교사 세미나' : '리포트';
     const sec = el('section', { class: 'rp-sec' });
     if (d && d.error) {
-      sec.replaceChildren(el('h1', null, '리포트'), card(msg(d.error)));
+      sec.replaceChildren(el('h1', null, NAME), card(msg(d.error)));
       return sec;
     }
     const st = { list: d.list, filter: 'live', view: 'list', cur: null, busy: false, err: '', confirm: null, form: {}, open: new Set(), rows: null, setting: null };
@@ -144,11 +149,11 @@
 
     // ---- 목록 ----
     function listView() {
-      const items = (st.list && st.list.items) || [];
+      const items = ((st.list && st.list.items) || []).filter(o => isT(o) === !!seminar);
       const liveOnes = items.filter(o => !ended(o)), doneOnes = items.filter(ended);
       const shown = st.filter === 'live' ? liveOnes : doneOnes;
-      const out = [UI.withInfo(el('h1', null, '리포트'), ['교회가 koinobia.com에서 보낸 설문 의뢰를 다뤄요. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐서 보내요.',
-        '계산, 해설 초안, PDF, 메일은 일꾼이 아침 8시부터 밤 10시까지 한 시간마다 확인해서 해요.'], { label: '리포트 도움말' }),
+      const out = [UI.withInfo(el('h1', null, NAME), [seminar ? '교회가 koinobia.com에서 보낸 교사 세미나 의뢰를 다뤄요. 수락하고, 만들어진 자료를 읽어 본 뒤 보내요.' : '교회가 koinobia.com에서 보낸 설문 의뢰를 다뤄요. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐서 보내요.',
+        seminar ? '설문, 자료 만들기, 메일은 일꾼이 아침 8시부터 밤 10시까지 한 시간마다 확인해서 해요.' : '계산, 해설 초안, PDF, 메일은 일꾼이 아침 8시부터 밤 10시까지 한 시간마다 확인해서 해요.'], { label: NAME + ' 도움말' }),
       el('p', { class: 'aa-sum' }, '진행 중 ' + liveOnes.length + '건')];
       const hour = kst(Date.now()).getUTCHours(), seen = Date.parse(st.list.worker_seen || '');
       if (!st.list.worker_key) out.push(el('div', { class: 'card st-note bad' }, msg('일꾼 열쇠가 아직 없어요. 메일과 보고서가 만들어지지 않아요. docs/setup.md의 리포트 순서를 확인해 주세요.')));
@@ -156,7 +161,7 @@
         const t = isNaN(seen) ? '' : ' 마지막 확인: ' + md(st.list.worker_seen) + ' ' + kst(seen).toISOString().slice(11, 16);
         out.push(el('div', { class: 'card st-note bad' }, msg('일꾼이 3시간 넘게 확인하러 오지 않았어요. GitHub의 koinobia-report 자동 실행을 확인해 주세요.' + t)));
       }
-      if (!st.list.accepting) out.push(hint('지금은 새 의뢰를 받지 않아요. 설정에서 바꿀 수 있어요.'));
+      if (!(seminar ? st.list.t_accepting : st.list.accepting)) out.push(hint('지금은 새 의뢰를 받지 않아요. 설정에서 바꿀 수 있어요.'));
       const tab = (k, label) => el('button', { class: 'btn small ghost', type: 'button', 'aria-pressed': String(st.filter === k), onclick: () => { st.filter = k; redraw(); } }, label);
       out.push(el('div', { class: 'aa-acts fb-bar', role: 'group', 'aria-label': '거르기' }, tab('live', '진행 중 ' + liveOnes.length), tab('done', '끝난 것 ' + doneOnes.length)));
       out.push(actions(
@@ -167,7 +172,7 @@
       if (!shown.length) out.push(card(el('p', { class: 'msg us-empty' }, st.filter === 'live' ? '진행 중인 의뢰가 없어요.' : '끝난 의뢰가 없어요.')));
       else out.push(el('div', { class: 'nw-cards' }, ...shown.map(o => el('article', { class: 'nw-card' },
         el('button', { class: 'nw-card-main', type: 'button', onclick: () => openOrder(o.id) },
-          el('span', { class: 'nw-card-title' }, o.church), el('span', { class: 'nw-card-sum' }, product(o))),
+          el('span', { class: 'nw-card-title' }, o.church), el('span', { class: 'nw-card-sum' }, seminar ? '선생님 ' + ((o.expected || {}).T || 0) + '명' : product(o))),
         el('div', { class: 'nw-card-foot' }, pill(o), el('span', { class: 'nw-card-meta' }, next(o)))))));
       return out;
     }
@@ -191,9 +196,13 @@
       add('담당자', o.name);
       add('이메일', o.email ? el('a', { class: 'aa-a', href: 'mailto:' + encodeURIComponent(o.email).replace(/%40/g, '@') }, o.email) : '');
       add('전화', o.phone ? el('a', { class: 'aa-a', href: 'tel:' + o.phone.replace(/[^\d+]/g, '') }, o.phone) : '');
-      add('대상 인원', ['dept', 'A', 'B', 'C'].filter(k => ex[k] != null).map(k => kindName(o, k) + ' ' + ex[k] + '명').join(', '));
+      add('대상 인원', ['dept', 'A', 'B', 'C', 'T'].filter(k => ex[k] != null).map(k => kindName(o, k) + ' ' + ex[k] + '명').join(', '));
       add('원하는 날', md(o.want));
-      add('해설 강의', o.lecture ? '원해요' : '원하지 않아요');
+      if (isT(o)) {
+        const k = o.kit || {};
+        add('주제', TOPIC[k.topic] || '선생님들 답으로 정하기');
+        add('시간', k.minutes ? k.minutes + '분' : '선생님들 답으로 정하기');
+      } else add('해설 강의', o.lecture ? '원해요' : '원하지 않아요');
       add('메모', o.memo, 'fb-text');
       if (o.status === 'rejected' && o.reject_note) add('거절 까닭', o.reject_note, 'fb-text');
       add('금액', o.price == null ? '' : won(o.price));
@@ -259,7 +268,7 @@
       let foot;
       if (st.confirm === 'accept' && v && chosen() !== '') {
         const church = chosen();
-        foot = sure(won(v.p) + ', ' + v.n + '일로 수락해요. ' + numberText() + '기본 문항을 만들어 담당자에게 안내 메일을 보내요.', '수락하기', () => act(() => api.reportAccept(o.id, v.p, v.n, church), '수락했어요.'));
+        foot = sure(won(v.p) + ', ' + v.n + '일로 수락해요. ' + numberText() + (isT(o) && (o.expected || {}).T < 10 ? '담당자에게 안내 메일을 보내고, ' + (v.p ? '입금을 확인하면 ' : '바로 ') + '자료를 만들어요.' : '기본 문항을 만들어 담당자에게 안내 메일을 보내요.'), '수락하기', () => act(() => api.reportAccept(o.id, v.p, v.n, church), '수락했어요.'));
         // 값을 다시 고치면 확인 상자를 거둔다(치던 칸은 그대로 두려고 다시 그리지 않는다)
         const drop = () => { st.confirm = null; if (foot.isConnected) foot.replaceWith(foot = choose()); };
         [price[1], days[1]].forEach(i => i.addEventListener('input', drop));
@@ -307,9 +316,10 @@
       else if (!o.paid) {
         money.push(msg(won(o.price) + ', 아직 확인 전이에요.'));
         money.push(st.confirm === 'paid'
-          ? sure(o.church_ok ? '입금을 확인하면 바로 설문이 열리고 담당자에게 링크를 메일로 보내요.' : '입금을 확인한 것으로 적어요. 교회가 문항을 확인하면 설문이 열려요.', '확인했어요', () => act(() => api.reportPaid(o.id, true), '입금을 확인했어요.'))
+          ? sure(!(o.surveys || []).length ? '입금을 확인하면 바로 자료를 만들기 시작해요.' : o.church_ok ? '입금을 확인하면 바로 설문이 열리고 담당자에게 링크를 메일로 보내요.' : '입금을 확인한 것으로 적어요. 교회가 문항을 확인하면 설문이 열려요.', '확인했어요', () => act(() => api.reportPaid(o.id, true), '입금을 확인했어요.'))
           : actions(btn('입금 확인', ask('paid'))));
       } else money.push(msg(md(o.paid) + '에 입금을 확인했어요.'), actions(btn('입금 확인 취소', () => act(() => api.reportPaid(o.id, false), '입금 확인을 취소했어요.'), { cls: 'ghost' })));
+      if (!(o.surveys || []).length) return [form(...money, hint('선생님이 10명보다 적어 설문을 하지 않아요. 입금을 확인하면 바로 자료를 만들어요.'))];
       const church = [h2('교회 확인'), msg(o.church_ok ? md(o.church_ok) + '에 교회가 문항을 확인했어요.' : '교회가 아직 확인하지 않았어요.'),
         msg(o.slip ? '응답은 QR 쪽지로 받아요. 한 사람에 한 장씩 나눠 줘요.' : '응답은 링크 하나로 받아요.')];
       if (o.church_note) church.push(lab(o.church_ok ? '전에 적은 고칠 곳' : '교회가 적은 고칠 곳'), el('p', { class: 'fb-text' }, o.church_note));
@@ -324,7 +334,7 @@
       return [el('div', { class: 'card st-tbl-wrap' }, el('table', { class: 'st-tbl' },
         el('thead', null, el('tr', null, th('설문'), th('답함'), th('대상'))),
         el('tbody', null, ...(o.surveys || []).map(s => el('tr', null, el('td', null, kindName(o, s.kind)), el('td', null, s.n + '명'), el('td', null, ((o.expected || {})[s.kind] || 0) + '명')))))),
-      hint('설문마다 10명 이상 답해야 보고서를 만들 수 있어요.')];
+      hint(isT(o) ? '10명 이상 답해야 그 답으로 주제를 정할 수 있어요.' : '설문마다 10명 이상 답해야 보고서를 만들 수 있어요.')];
     }
 
     function dateCard(o, title, init, note, label, done) {
@@ -346,10 +356,55 @@
           : actions(btn('지금 닫기', ask('close'), { cls: 'ghost' })))];
     }
 
+    // 교사 세미나: 주제와 시간을 고르고 자료를 만든다. 10명 이상 답했으면 비워 두어 답으로 정하게 할 수 있다
+    function topicPart(o) {
+      const enough = (o.surveys || []).some(s => s.n >= 10), k = o.kit || {}, f = st.form;
+      if (f.topic === undefined) { f.topic = k.topic || ''; f.minutes = k.minutes ? String(k.minutes) : ''; }
+      const pick = (label, key, opts) => {
+        const id = 'rp-f-' + key;
+        const s = el('select', { class: 'field', id }, el('option', { value: '' }, enough ? '선생님들 답으로 정하기' : '골라 주세요'), ...opts.map(([v, t]) => el('option', { value: v }, t)));
+        s.value = f[key];
+        s.addEventListener('change', () => { f[key] = s.value; });
+        return [el('label', { class: 'f', for: id }, label), s];
+      };
+      return form(h2(o.status === 'few' ? '주제를 골라 만들기' : '주제나 시간 바꾸기'), ...pick('주제', 'topic', Object.entries(TOPIC)), ...pick('시간', 'minutes', [['30', '30분'], ['60', '60분']]),
+        hint(enough ? '바꾸면 자료를 처음부터 다시 만들어요.' : '답이 10명보다 적어 그래프 없이 만들어요. 교회에 물어보고 골라 주세요.'),
+        actions(btn('이대로 만들기', () => {
+          if (!enough && (!f.topic || !f.minutes)) { st.err = '주제와 시간을 골라 주세요.'; toast(st.err); return redraw(); }
+          act(async () => { const r = await api.reportTopic(o.id, f.topic, f.minutes ? Number(f.minutes) : null); delete f.topic; delete f.minutes; f.read = false; return r; }, '자료를 만들 줄에 세웠어요.');
+        }, { cls: 'ghost' })));
+    }
+
+    // 교사 세미나의 자료: 읽고 보낸다. 글을 고치는 칸은 없다
+    function kitPart(o) {
+      const r = o.result, t = (r && r.stats && r.stats.T) || null;
+      if (!t) return [card(msg('자료가 아직 없어요.'))];
+      const sending = pending(o, 'mail_send'), flags = r.flags || [];
+      const list = (name, a) => (a && a.length ? [lab(name), msg(a.map(x => x[0] + ' ' + x[1] + '명').join(', '))] : []);
+      const out = [form(h2(TOPIC[t.topic] || t.topic), msg(t.minutes + '분. ' + (t.why === 'answers' ? '선생님 ' + t.n + '명의 답으로 정했어요.' : t.why === 'default' ? '답으로 정하지 못해 기본 주제로 만들었어요.' : '고른 주제로 만들었어요.')),
+        ...list('어려운 것', t.hard), ...list('있었으면 하는 것', t.want), ...list('잘되고 있는 것', t.good), ...list('낼 수 있는 시간', t.time),
+        t.n ? hint('3명보다 적게 고른 답은 나오지 않아요.') : null,
+        actions(btn('대본과 활동지 받기', () => download(o))), hint('PDF ' + (r.pages || 0) + '쪽이에요. 교회에는 발표 자료(파워포인트)와 발표 화면도 함께 가요.'))];
+      if (flags.length) out.push(el('div', { class: 'card st-note bad' }, ...flags.map(f => msg(f.kind + ': ' + f.note))));
+      if (o.status === 'draft' && !sending) out.push(topicPart(o));
+      const check = el('input', { type: 'checkbox' });
+      check.checked = !!st.form.read;
+      const why = el('p', { class: 'hint' }), label = o.status === 'sent' ? '다시 보내기' : '보내기';
+      const reason = () => (sending ? '보낼 준비를 했어요. 일꾼이 메일을 보내요.' : !o.email ? '담당자 이메일이 없어요.' : !st.form.read ? '끝까지 읽었다고 체크해 주세요.' : '');
+      const send = btn(label, ask('send'));
+      const paint = () => { const t2 = reason(); send.disabled = !!t2 || st.busy; why.textContent = t2; why.hidden = !t2; };
+      check.addEventListener('change', () => { st.form.read = check.checked; st.confirm = null; redraw(); });
+      paint();
+      out.push(form(h2(label), o.status === 'sent' ? msg(md(o.sent) + '에 보냈어요.') : null, el('label', { class: 'check' }, check, '끝까지 읽었습니다'),
+        st.confirm === 'send' && !reason() ? sure(o.email + '로 파일 네 개를 메일로 보내요.', '메일 보내기', () => act(async () => { const x = await api.reportSend(o.id, true); st.form.read = false; return x; }, '보낼 준비를 했어요. 일꾼이 메일을 보내요.')) : actions(send), why));
+      return out;
+    }
+
     function fewPart(o) {
       const ok = (o.surveys || []).filter(s => s.n >= 10), short = (o.surveys || []).filter(s => !(s.n >= 10));
       let go = null;
-      if (!ok.length) go = card(msg('10명 이상 답한 설문이 없어요. 기간을 늘리거나 의뢰를 취소해 주세요.'));
+      if (isT(o)) go = topicPart(o);
+      else if (!ok.length) go = card(msg('10명 이상 답한 설문이 없어요. 기간을 늘리거나 의뢰를 취소해 주세요.'));
       else if (short.length) {
         go = card(st.confirm === 'go'
           ? sure(short.map(s => kindName(o, s.kind)).join(', ') + ' 설문은 빼고 보고서를 만들어요.', '만들기', () => act(() => api.reportGo(o.id), '보고서를 만들기 시작해요.'))
@@ -371,7 +426,7 @@
         const raw = atob(p.pdf), bytes = new Uint8Array(raw.length);
         for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
         const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-        const a = el('a', { href: url, download: Csv.safe('리포트-' + o.church) + '.pdf', hidden: true });
+        const a = el('a', { href: url, download: Csv.safe((isT(o) ? '교사 세미나-' : '리포트-') + o.church) + '.pdf', hidden: true });
         document.body.append(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 10000);
         if (p.fresh === false) toast('고치기 전 글로 만든 PDF예요.');
@@ -522,7 +577,7 @@
       return String(v);
     }
     function rowsPart(o) {
-      if (!o.closed) return null;
+      if (!o.closed || !(o.surveys || []).length) return null;
       if (o.purged) return hint('응답은 30일이 지나 지웠어요.');
       const out = [h2('응답 한 건씩 보기'), hint('이름이 없는 답이에요. 복사나 저장 기능은 두지 않아요. 볼 때마다 운영 기록에 남아요.'),
         actions(...(o.surveys || []).map(s => {
@@ -595,12 +650,12 @@
       else if (o.status === 'open') out.push(...openPart(o));
       else if (o.status === 'few') out.push(...fewPart(o), rowsPart(o));
       else if (o.status === 'closed') {
-        out.push(card(msg('만드는 중이에요. 계산, 해설 초안, PDF가 다 되면 초안 완성 메일이 와요.')), !o.job && !o.purged ? redoPart(o) : null, rowsPart(o));
+        out.push(card(msg(isT(o) ? '만드는 중이에요. 다 되면 자료 완성 메일이 와요.' : '만드는 중이에요. 계산, 해설 초안, PDF가 다 되면 초안 완성 메일이 와요.')), !o.job && !o.purged ? redoPart(o) : null, rowsPart(o));
       } else if (o.trimmed) {
         delete kept[o.id];   // 지워진 글은 저장할 수 없다
         out.push(card(msg('13개월이 지나 보고서를 지웠고 이름 없는 합계표만 남아 있어요. 설문을 닫은 지 3년이 되면 모두 지워요.')));
       } else if (o.status === 'draft' || o.status === 'sent') {
-        const r = resultPart(o);
+        const r = isT(o) ? kitPart(o) : resultPart(o);
         if (Array.isArray(r)) out.push(...r, rowsPart(o));
         else out.push(...r.edit, rowsPart(o), r.send, r.lecture);
       } else out.push(rowsPart(o));
@@ -611,7 +666,7 @@
     // ---- 의뢰 직접 넣기 ----
     function addView() {
       const f = st.form;
-      if (!f.product) { f.product = 'dept'; f.audience = 'youth'; }
+      if (!f.product) { f.product = seminar ? 'T' : 'dept'; f.audience = seminar ? '' : 'youth'; }
       const select = (label, key, opts) => {
         const id = 'rp-f-' + key;
         const s = el('select', { class: 'field', id }, ...opts.map(([v, t]) => el('option', { value: v }, t)));
@@ -619,8 +674,10 @@
         s.addEventListener('change', () => { f[key] = s.value; redraw(); });
         return [el('label', { class: 'f', for: id }, label), s];
       };
-      const num = (label, key) => field(label, key, { type: 'number', min: '10', max: '5000' });
-      const counts = f.product === 'all' ? [['교인 전체 인원', 'A'], ['섬기는 사람 인원', 'B'], ['새가족 인원', 'C']] : [['답할 사람 수', f.product]];
+      const t = f.product === 'T';
+      const num = (label, key) => field(label, key, { type: 'number', min: t ? '1' : '10', max: '5000' });
+      if (f.topic === undefined) { f.topic = ''; f.minutes = ''; }
+      const counts = f.product === 'all' ? [['교인 전체 인원', 'A'], ['섬기는 사람 인원', 'B'], ['새가족 인원', 'C']] : [[t ? '선생님 수' : '답할 사람 수', f.product]];
       const lecture = el('input', { type: 'checkbox' });
       lecture.checked = !!f.lecture;
       lecture.addEventListener('change', () => { f.lecture = lecture.checked; });
@@ -629,10 +686,13 @@
         const dept = f.product === 'dept';
         const expected = {};
         let ok = !!val('church') && EMAIL.test(val('email')) && (!dept || !!f.audience) && (!dept || f.audience === 'church' || !!val('dept'));
-        counts.forEach(([, k]) => { const n = Number(val('n' + k)); if (!Number.isInteger(n) || n < 10 || n > 5000) ok = false; expected[k] = n; });
-        if (!ok) { st.err = '교회 이름, 이메일, 대상 인원(10명 이상)을 확인해 주세요.'; toast(st.err); return redraw(); }
+        counts.forEach(([, k]) => { const n = Number(val('n' + k)); if (!Number.isInteger(n) || n < (t ? 1 : 10) || n > 5000) ok = false; expected[k] = n; });
+        const small = t && Number(val('nT')) < 10;
+        if (small && (!f.topic || !f.minutes)) { st.err = '선생님이 10명보다 적으면 주제와 시간을 골라 주세요.'; toast(st.err); return redraw(); }
+        if (!ok) { st.err = t ? '교회 이름, 이메일, 선생님 수를 확인해 주세요.' : '교회 이름, 이메일, 대상 인원(10명 이상)을 확인해 주세요.'; toast(st.err); return redraw(); }
         const p = { church: val('church'), name: val('name'), email: val('email'), phone: val('phone'), product: f.product, audience: dept ? f.audience : '',
-          dept: dept && f.audience !== 'church' ? val('dept') : '', expected, want: val('want'), memo: val('memo'), lecture: !!f.lecture };
+          dept: dept && f.audience !== 'church' ? val('dept') : '', expected, want: val('want'), memo: val('memo'), lecture: !!f.lecture && !t };
+        if (t) Object.assign(p, { dept: val('dept'), topic: small ? f.topic : '', minutes: f.minutes || '' });
         run(async () => {
           const o = await api.reportAdd(p);
           fresh(); st.cur = o; st.view = 'detail'; window.scrollTo(0, 0);
@@ -640,32 +700,52 @@
           try { st.cur = await api.reportGet(o.id); } catch (e) { st.err = '바뀐 내용을 다시 받지 못했어요. 새로 고침을 눌러 주세요.'; }
         });
       }
-      return [el('button', { class: 'link', type: 'button', onclick: () => toList(false) }, '목록으로'), el('h1', null, '의뢰 직접 넣기'),
+      return [el('button', { class: 'link', type: 'button', onclick: () => toList(false) }, '목록으로'), el('h1', null, seminar ? '교사 세미나 의뢰 직접 넣기' : '의뢰 직접 넣기'),
         st.err ? el('p', { class: 'aa-err', role: 'alert' }, st.err) : null,
         form(...field('교회 이름', 'church', { type: 'text', maxlength: '40', autocomplete: 'off' }),
           ...field('담당자 이름', 'name', { type: 'text', maxlength: '40', autocomplete: 'off' }),
           ...field('담당자 이메일', 'email', { type: 'email', maxlength: '120', autocomplete: 'off' }),
           ...field('전화번호', 'phone', { type: 'tel', maxlength: '30', autocomplete: 'off' }),
-          ...select('상품', 'product', [['dept', '부서 리포트'], ['A', '교인 전체'], ['B', '섬기는 사람'], ['C', '새가족'], ['all', '교회 종합']]),
+          ...(seminar ? [] : select('상품', 'product', [['dept', '부서 리포트'], ['A', '교인 전체'], ['B', '섬기는 사람'], ['C', '새가족'], ['all', '교회 종합']])),
           ...(f.product === 'dept' ? select('어떤 부서', 'audience', [['youth', '청소년부'], ['young', '청년부'], ['adult', '장년부서'], ['church', '작은 교회 전체']]) : []),
-          ...(f.product === 'dept' && f.audience !== 'church' ? field('부서 이름', 'dept', { type: 'text', maxlength: '30', autocomplete: 'off' }) : []),
+          ...(t || (f.product === 'dept' && f.audience !== 'church') ? field(t ? '부서 이름 (선택)' : '부서 이름', 'dept', { type: 'text', maxlength: '30', autocomplete: 'off' }) : []),
           ...counts.flatMap(([label, k]) => num(label, 'n' + k)),
+          ...(t ? select('주제 (선생님이 10명보다 적을 때)', 'topic', [['', '선생님들 답으로 정하기'], ...Object.entries(TOPIC)]) : []),
+          ...(t ? select('시간', 'minutes', [['', '선생님들 답으로 정하기'], ['30', '30분'], ['60', '60분']]) : []),
           ...field('원하는 날', 'want', { type: 'date' }),
           ...field('메모', 'memo', { rows: '4', maxlength: '1000' }),
-          el('label', { class: 'check' }, lecture, '해설 강의를 원해요'),
+          t ? null : el('label', { class: 'check' }, lecture, '해설 강의를 원해요'),
           hint('금액은 다음 화면에서 수락할 때 정해요. 시범이면 0원으로 적어 주세요.'),
           actions(btn('넣기', submit), btn('그만두기', () => toList(false), { cls: 'ghost' })))].filter(x => x != null);
     }
 
     // ---- 설정 ----
+    // 교사 세미나는 리포트와 따로 열고 닫는다. 옛 서버는 t_accepting을 주지 않아 칸을 그리지 않는다
+    function seminarCard(s, set) {
+      const on = s.t_accepting === 'on';
+      const opt = (v, t) => el('button', { class: 'sw-opt', type: 'button', disabled: st.busy, 'aria-pressed': String((v === 'on') === on), onclick: () => { st.confirm = (v === 'on') === on ? null : 't:' + v; redraw(); } }, t);
+      const want = st.confirm === 't:on' ? 'on' : st.confirm === 't:off' ? 'off' : '';
+      return form(h2('의뢰 받기'), el('div', { class: 'sw-seg eq', role: 'group', 'aria-label': '교사 세미나 의뢰 받기' }, opt('off', '받지 않기'), opt('on', '받기')),
+        want ? sure(want === 'on' ? '켜면 koinobia.com에서 누구나 교사 세미나를 의뢰할 수 있어요.' : '끄면 새 의뢰를 받지 않아요. 진행 중인 의뢰는 그대로예요.', '바꾸기', () => set('t_accepting', want)) : null,
+        ...field('무료로 맡을 교회 수', 't_pilot', { type: 'number', min: '0', max: '999' }, s.t_pilot),
+        hint('이만큼 수락하면 접수가 저절로 닫혀요. 비우면 한 교회에 19,900원을 받아요.'),
+        actions(btn('저장', () => set('t_pilot', String(st.form.t_pilot).trim()))));
+    }
+
     function settingView() {
       const s = st.setting || {};
       const set = (key, value, done) => run(async () => {
         st.setting = await api.reportSettingSet(key, value);
         st.confirm = null; delete st.form[key];
-        if (key === 'accepting') st.list = Object.assign({}, st.list, { accepting: st.setting.accepting === 'on' });
+        if (key === 'accepting' || key === 't_accepting') st.list = Object.assign({}, st.list, { [key]: st.setting[key] === 'on' });
         toast(done || '저장했어요.');
       });
+      if (seminar) {
+        return [el('button', { class: 'link', type: 'button', onclick: () => toList(true) }, '목록으로'), el('h1', null, '교사 세미나 설정'),
+          st.err ? el('p', { class: 'aa-err', role: 'alert' }, st.err) : null,
+          s.t_accepting === undefined ? card(msg('교사 세미나 서버 SQL이 아직 없어요. docs/setup.md의 리포트 안내대로 SQL을 다시 넣어 주세요.')) : seminarCard(s, set),
+          hint('입금 계좌와 답장 받을 주소는 리포트와 함께 써요. [리포트] 메뉴의 설정에서 고쳐요.')].filter(x => x != null);
+      }
       const on = s.accepting === 'on';
       const opt = (v, t) => el('button', { class: 'sw-opt', type: 'button', disabled: st.busy, 'aria-pressed': String((v === 'on') === on),
         onclick: () => { st.confirm = (v === 'on') === on ? null : 'accepting:' + v; redraw(); } }, t);

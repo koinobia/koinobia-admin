@@ -166,6 +166,7 @@
     reportClose: id => rpc('admin_report_close', { p_id: id }),
     reportExtend: (id, date) => rpc('admin_report_extend', { p_id: id, p_close: date }),
     reportGo: id => rpc('admin_report_go', { p_id: id }),
+    reportTopic: (id, topic, minutes) => rpc('admin_report_topic', { p_id: id, p_topic: topic, p_minutes: minutes }),
     reportTexts: (id, rev, texts) => rpc('admin_report_texts', { p_id: id, p_rev: rev, p_texts: texts }),
     reportRedo: id => rpc('admin_report_redo', { p_id: id }),
     reportPdf: id => rpc('admin_report_pdf', { p_id: id }),          // {pdf(base64), pages, fresh}
