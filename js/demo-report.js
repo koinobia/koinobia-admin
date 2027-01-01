@@ -15,21 +15,23 @@
   const PDF = 'JVBERi0xLjQKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PgplbmRvYmoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUGFyZW50IDIgMCBSL01lZGlhQm94WzAgMCAzMDAgMjAwXS9SZXNvdXJjZXM8PC9Gb250PDwvRjEgNCAwIFI+Pj4+L0NvbnRlbnRzIDUgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvVHlwZS9Gb250L1N1YnR5cGUvVHlwZTEvQmFzZUZvbnQvSGVsdmV0aWNhPj4KZW5kb2JqCjUgMCBvYmoKPDwvTGVuZ3RoIDQyPj4Kc3RyZWFtCkJUIC9GMSAxOCBUZiA2MCAxMDAgVGQgKERFTU8gUkVQT1JUKSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU0IDAwMDAwIG4gCjAwMDAwMDAxMDUgMDAwMDAgbiAKMDAwMDAwMDIxNyAwMDAwMCBuIAowMDAwMDAwMjgwIDAwMDAwIG4gCnRyYWlsZXIKPDwvU2l6ZSA2L1Jvb3QgMSAwIFI+PgpzdGFydHhyZWYKMzcwCiUlRU9GCg==';
   Q.T = [{ id: 'hard', type: 'many', title: '지난 한 달, 반에서 가장 어려웠던 순간은 언제였나요? 두 개까지 골라 주세요.', opts: ['지난주에 배운 것을 물으면 기억하지 못한다', '질문해도 대답이 없다', '준비한 공과가 시간에 맞지 않는다', '이야기하는 동안 떠든다', '없다'], max: 2, none: 4, req: true },
     { id: 'time', type: 'one', title: '교사 교육에 한 번에 얼마나 시간을 낼 수 있나요?', opts: ['30분', '1시간', '1시간 넘게', '내기 어렵다'], req: true }];
-  const setting = {"bank": "시험은행 000-00-000000 견본", "reply_to": "", "accepting": "on", "t_accepting": "off", "t_pilot": "10"};
+  Q.L = JSON.parse(JSON.stringify(Q.T));
+  Q.L[0].title = '지난 한 달, 소그룹 모임에서 가장 어려웠던 순간은 언제였나요? 두 개까지 골라 주세요.'; Q.L[0].opts = ['물어도 대답이 없다', '한 사람이 오래 말한다', '답하기 어려운 질문을 받는다', '힘든 일을 겪는 사람을 돕기 어렵다', '없다'];
+  const setting = {"bank": "시험은행 000-00-000000 견본", "reply_to": "", "accepting": "on", "t_accepting": "off", "t_pilot": "10", "l_accepting": "off", "l_pilot": "10"};
   const FLAGS = [{"id": "", "kind": "AI", "note": "AI 열쇠가 없어요. 숫자만 옮긴 기본 문장으로 채웠어요. 직접 고치거나 [다시 만들기]를 눌러 주세요."}, {"id": "rec.0.do", "kind": "표현", "note": "쓰지 않기로 한 표현이에요: 단순히"}, {"id": "text.sat", "kind": "숫자", "note": "합계표에 없는 숫자예요: 12명"}];
   if (q.has('off')) setting.accepting = 'off';
   const bad = m => Object.assign(new Error('bad: ' + m), { message: 'bad: ' + m, code: 'P0001', status: 400 });
   const iso = dayAgo => new Date(Date.now() - (dayAgo || 0) * 864e5).toISOString();
   const kday = plus => new Date(Date.now() + 9 * 36e5 + (plus || 0) * 864e5).toISOString().slice(0, 10);
   const copy = v => JSON.parse(JSON.stringify(v));
-  const PRICE = { dept: 9900, A: 19900, B: 9900, C: 9900, all: 29900, T: 19900 };
+  const PRICE = { dept: 9900, A: 19900, B: 9900, C: 9900, all: 29900, T: 19900, L: 19900 };
   const kindsOf = p => (p === 'all' ? ['A', 'B', 'C'] : [p]);
-  let nextNo = 14, oneError = mode === 'error';
+  let nextNo = 17, oneError = mode === 'error';
 
   const order = (no, church, status, extra) => Object.assign({
     id: 'demo-order-' + no, no, church, name: '담당자 ' + no, email: 'contact' + no + '@example.com', phone: '010-0000-00' + String(no).padStart(2, '0'),
     product: 'dept', audience: 'youth', dept: '고등부', expected: { dept: 24 }, want: null, memo: '', lecture: false, price: 9900, days: 14, status, token: 'demo' + no,
-    code: null, paid: null, church_ok: null, church_note: '', opened: null, close_on: null, closed: null, sent: null, purged: null, trimmed: null, created: iso(12 - no), surveys: [], job: null
+    code: null, paid: null, church_ok: null, church_note: '', opened: null, close_on: null, closed: null, sent: null, purged: null, trimmed: null, created: iso(Math.max(0, 12 - no)), surveys: [], job: null
   }, extra);
   const survey = (o, kind, n, skip) => ({ id: 'demo-s' + o.no + '-' + kind, kind, small: (o.expected[kind] || 0) < 30, n, skip: !!skip, ver: 2, edited: false });
   const makeSurveys = (o, ns) => {
@@ -40,9 +42,10 @@
   const job = (kind, left, state, note) => ({ kind, state: state || 'wait', note: note || '', at: iso(0), left: left == null ? 1 : left });
   const result = rev => ({ stats: { fields: FIELDS }, texts: copy(TEXTS), flags: copy(FLAGS), rev, pdf_rev: rev, pages: 11, updated: iso(0), lecture_ok: true, lecture: null });
 
-  const kit = o => { const k = o.kit || {}, n = o.surveys.length && !o.surveys[0].skip ? o.surveys[0].n : 0;
-    return { stats: { T: { n, topic: k.topic || 'wait', minutes: k.minutes || 60, why: k.topic ? 'chosen' : 'answers', hard: n ? [['질문해도 대답이 없다', 8], ['지난주에 배운 것을 물으면 기억하지 못한다', 5]] : [], want: n ? [['준비할 시간', 7], ['방법을 배우는 것', 4]] : [], good: n ? [['아이들이 반갑게 온다', 9]] : [], time: n ? [['1시간', 8]] : [] } },
-      texts: {}, flags: n ? [{ id: '', kind: '답', note: '선생님들은 방법을 배우는 것보다 ‘준비할 시간’이 필요하다고 더 많이 답했어요. 메일에도 이 말을 적어 보내요.' }] : [], rev: 1, pdf_rev: 1, pages: 9, updated: iso(0), lecture_ok: false, lecture: null }; };
+  const TP = { T: ['wait', 'recall', 'focus', 'plan'], L: ['open', 'share', 'seek', 'care'] }, semOf = o => o.product === 'T' || o.product === 'L';
+  const kit = o => { const k = o.kit || {}, L = o.product === 'L', first = k.topic || TP[o.product][0], n = o.surveys.length && !o.surveys[0].skip ? o.surveys[0].n : 0;
+    return { stats: { T: { n, topic: first, minutes: k.minutes || 60, why: k.topic ? 'chosen' : n ? 'answers' : 'default', hard: !n ? [] : L ? [['물어도 대답이 없다', 7], ['한 사람이 오래 말한다', 5]] : [['질문해도 대답이 없다', 8], ['지난주에 배운 것을 물으면 기억하지 못한다', 5]], want: n ? [['준비할 시간', 7], ['방법을 배우는 것', 4]] : [], good: n ? [[L ? '모임원이 꾸준히 온다' : '아이들이 반갑게 온다', 9]] : [], time: n ? [['1시간', 8]] : [], ...(k.pack ? { pack: [first].concat(TP[o.product].filter(x => x !== first)) } : {}) } },
+      texts: {}, flags: n ? [{ id: '', kind: '답', note: (L ? '리더' : '선생님') + '들은 방법을 배우는 것보다 ‘준비할 시간’이 필요하다고 더 많이 답했어요. 메일에도 이 말을 적어 보내요.' }] : [], rev: 1, pdf_rev: 1, pages: k.pack ? 41 : 9, updated: iso(0), lecture_ok: false, lecture: null }; };
 
   const items = mode === 'empty' ? [] : (() => {
     const all = { product: 'all', audience: '', dept: '', price: 29900, expected: { A: 90, B: 30, C: 15 } };
@@ -79,8 +82,12 @@
     const t12 = order(12, '은하수교회', 'new', { product: 'T', audience: '', dept: '유초등부', price: 0, expected: { T: 6 }, kit: { topic: 'wait', minutes: 30 } });
     const t13 = order(13, '느티나무교회', 'few', Object.assign({}, T, { expected: { T: 12 } })); makeSurveys(t13, { T: 6 });
     const t14 = order(14, '고운빛교회', 'draft', Object.assign({}, T, { expected: { T: 16 } })); makeSurveys(t14, { T: 14 }); t14.result = kit(t14);
+    const l15 = order(15, '푸른언덕교회', 'new', { product: 'L', audience: '', dept: '소그룹', price: 49900, expected: { L: 14 }, kit: { pack: true } });
+    const l16 = order(16, '한마음교회', 'draft', Object.assign({}, T, { product: 'L', dept: '구역', expected: { L: 15 }, kit: { pack: true } })); makeSurveys(l16, { L: 12 }); l16.result = kit(l16);
+    const l17 = order(17, '샘솟는교회', 'few', Object.assign({}, T, { product: 'L', dept: '목장', expected: { L: 11 } })); makeSurveys(l17, { L: 5 });
+    l16.code = 'K013-1'; l17.code = 'K014-1';
     t13.code = 'K011-1'; t14.code = 'K012-1';
-    return [t14, t13, t12, o11, o10, o9, o8, o7, o6, o5, o4, o3, o2, o1];
+    return [l17, l16, l15, t14, t13, t12, o11, o10, o9, o8, o7, o6, o5, o4, o3, o2, o1];
   })();
 
   // 교회 관리 번호: 수락된 의뢰에서 만들고, 새벽별교회(예전에 청년부가 의뢰)를 하나 더 둔다
@@ -118,7 +125,7 @@
     o.job = null;
     if (j.kind === 'render' && o.result) o.result.pdf_rev = o.result.rev;
     if (j.kind === 'mail_send') { o.status = 'sent'; o.sent = iso(0); }
-    if (j.kind === 'analyze') { o.status = 'draft'; o.result = o.product === 'T' ? kit(o) : result((o.result ? o.result.rev : 0) + 1); }
+    if (j.kind === 'analyze') { o.status = 'draft'; o.result = semOf(o) ? kit(o) : result((o.result ? o.result.rev : 0) + 1); }
     if (j.kind === 'lecture' && o.result) { o.result.lecture = { at: iso(0), rev: o.result.rev, left: [] }; o.job = job('mail_lecture'); }
   }
   function tryOpen(o) {
@@ -141,7 +148,7 @@
     if (q.has('noreport')) throw Object.assign(new Error('not found'), { message: 'not found', code: 'PGRST202', status: 404 });
     const fn = name.slice('admin_report_'.length);
     if (fn === 'list') {
-      return { items: items.map(row), accepting: setting.accepting === 'on', t_accepting: setting.t_accepting === 'on', worker_key: !q.has('noworker'),
+      return { items: items.map(row), accepting: setting.accepting === 'on', t_accepting: setting.t_accepting === 'on', l_accepting: setting.l_accepting === 'on', worker_key: !q.has('noworker'),
         worker_seen: q.has('noworker') ? null : q.has('oldworker') ? iso(1) : iso(0) };
     }
     if (fn === 'setting_get') return copy(setting);
@@ -149,10 +156,10 @@
     if (fn === 'add') {
       const p = a.p || {};
       if (!String(p.church || '').trim()) throw bad('교회 이름을 적어 주세요.');
-      if (p.product === 'T' ? !(p.expected.T >= 10 || (p.topic && p.minutes)) : kindsOf(p.product).some(k => !((p.expected || {})[k] >= 10))) throw bad('답할 사람이 10명 이상이어야 보고서를 만들 수 있어요.');
+      if (semOf(p) ? !(p.expected[p.product] >= 10 || ((p.topic || p.pack) && p.minutes)) : kindsOf(p.product).some(k => !((p.expected || {})[k] >= 10))) throw bad('답할 사람이 10명 이상이어야 보고서를 만들 수 있어요.');
       const no = ++nextNo;
       const o = order(no, p.church, 'new', { name: p.name, email: p.email, phone: p.phone, product: p.product, audience: p.audience, dept: p.dept || (p.product === 'dept' ? '교회 전체' : ''),
-        expected: copy(p.expected), want: p.want || null, memo: p.memo, lecture: !!p.lecture, price: PRICE[p.product], created: iso(0), kit: p.product === 'T' ? Object.assign({}, p.topic ? { topic: p.topic } : {}, p.minutes ? { minutes: +p.minutes } : {}) : {} });
+        expected: copy(p.expected), want: p.want || null, memo: p.memo, lecture: !!p.lecture, price: p.pack ? 49900 : PRICE[p.product], created: iso(0), kit: semOf(p) ? Object.assign({}, p.pack ? { pack: true } : {}, p.topic ? { topic: p.topic } : {}, p.minutes ? { minutes: +p.minutes } : {}) : {} });
       items.unshift(o);
       return row(o);
     }
@@ -211,7 +218,7 @@
       }
       Object.assign(c, { dept: o.dept, last: o.created, email: o.email });
       o.code = codeOf(c) + '-' + c.seq;
-      if (o.product === 'T' && o.expected.T < 10) { o.church_ok = iso(0); o.surveys = []; o.questions = {}; } else makeSurveys(o);
+      if (semOf(o) && o.expected[o.product] < 10) { o.church_ok = iso(0); o.surveys = []; o.questions = {}; } else makeSurveys(o);
       o.status = 'accepted'; o.price = a.p_price; o.days = a.p_days; o.paid = a.p_price === 0 ? iso(0) : null; o.job = job('mail_accept'); if (!o.surveys.length) tryOpen(o);
     } else if (fn === 'reject') {
       if (o.status !== 'new') throw bad('이미 처리한 의뢰예요.');
@@ -239,9 +246,9 @@
     } else if (fn === 'topic') {
       if (!['few', 'closed', 'draft'].includes(o.status)) throw bad('지금은 주제를 바꿀 수 없어요.');
       const enough = o.surveys.some(s => s.n >= 10);
-      if (!enough && (!a.p_topic || !a.p_minutes)) throw bad('답이 10명보다 적으면 주제와 시간을 모두 골라 주세요.');
+      if (!enough && ((!a.p_topic && !(o.kit || {}).pack) || !a.p_minutes)) throw bad('답이 10명보다 적으면 주제와 시간을 모두 골라 주세요.');
       o.surveys.forEach(s => { s.skip = !enough; });
-      o.kit = Object.assign({}, a.p_topic ? { topic: a.p_topic } : {}, a.p_minutes ? { minutes: a.p_minutes } : {}); o.status = 'closed'; o.job = job('analyze');
+      o.kit = Object.assign({}, (o.kit || {}).pack ? { pack: true } : {}, a.p_topic ? { topic: a.p_topic } : {}, a.p_minutes ? { minutes: a.p_minutes } : {}); o.status = 'closed'; o.job = job('analyze');
     } else if (fn === 'redo') {
       if (o.purged) throw bad('응답을 이미 지웠어요.');
       o.status = 'closed'; o.job = job('analyze');

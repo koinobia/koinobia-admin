@@ -212,7 +212,7 @@
       body = Views.cheers.render(d);
     } else if (cur === 'sums') {
       body = Views.sums.render();
-    } else if (cur === 'report' || cur === 'seminar') {
+    } else if (cur === 'report' || cur === 'seminar' || cur === 'leader') {
       let d;
       try { d = { list: await api.reportList() }; }
       catch (e) {
@@ -220,7 +220,7 @@
         d = { error: e.code === 'sql' ? '리포트 서버 SQL이 아직 없어요. docs/setup.md의 안내대로 001_report.sql과 002_report_templates.sql을 넣으면 리포트를 볼 수 있어요.' : (e.message || '불러오지 못했어요.') };
       }
       if (my !== S.seq) return;
-      body = Views.report.render(d, cur === 'seminar');
+      body = Views.report.render(d, { seminar: 'T', leader: 'L' }[cur]);
     } else if (cur === 'books') {
       let d;
       try {
