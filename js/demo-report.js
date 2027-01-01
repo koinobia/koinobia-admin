@@ -26,7 +26,7 @@
   const copy = v => JSON.parse(JSON.stringify(v));
   const PRICE = { dept: 9900, A: 19900, B: 9900, C: 9900, all: 29900, T: 19900, L: 19900 };
   const kindsOf = p => (p === 'all' ? ['A', 'B', 'C'] : [p]);
-  let nextNo = 17, oneError = mode === 'error';
+  let nextNo = 19, oneError = mode === 'error';
 
   const order = (no, church, status, extra) => Object.assign({
     id: 'demo-order-' + no, no, church, name: '담당자 ' + no, email: 'contact' + no + '@example.com', phone: '010-0000-00' + String(no).padStart(2, '0'),
@@ -85,9 +85,13 @@
     const l15 = order(15, '푸른언덕교회', 'new', { product: 'L', audience: '', dept: '소그룹', price: 49900, expected: { L: 14 }, kit: { pack: true } });
     const l16 = order(16, '한마음교회', 'draft', Object.assign({}, T, { product: 'L', dept: '구역', expected: { L: 15 }, kit: { pack: true } })); makeSurveys(l16, { L: 12 }); l16.result = kit(l16);
     const l17 = order(17, '샘솟는교회', 'few', Object.assign({}, T, { product: 'L', dept: '목장', expected: { L: 11 } })); makeSurveys(l17, { L: 5 });
+    const SUMS = [{ title: '세미나에서 정한 것을 한 달 동안 해 보셨나요?', rows: [['여러 번 해 보았다', 5], ['한두 번 해 보았다', 6], ['아직 해 보지 못했다', null], ['세미나에 오지 못했다', null]] }, { title: '무엇이 달라졌나요? 두 개까지 골라 주세요.', rows: [['아이들이 말을 더 많이 한다', 7], ['공과를 준비하기가 쉬워졌다', 4], ['아직 달라진 것이 없다', null]] }];
+    const t18 = order(18, '단비교회', 'sent', Object.assign({}, T, { sent: iso(40), expected: { T: 14 }, after: { state: 'closed', asked: true, n: 12, sums: SUMS, say: '선생님들이 질문을 하나씩 준비해 옵니다. 아이들이 먼저 말을 꺼냅니다.', say_ok: true, say_named: false } })); makeSurveys(t18, { T: 13 }); t18.result = kit(t18);
+    const t19 = order(19, '너른들교회', 'sent', Object.assign({}, T, { sent: iso(3), expected: { T: 12 }, after: { state: 'wait', due: kday(20), n: 0 } })); makeSurveys(t19, { T: 11 }); t19.result = kit(t19);
+    t18.code = 'K015-1'; t19.code = 'K016-1';
     l16.code = 'K013-1'; l17.code = 'K014-1';
     t13.code = 'K011-1'; t14.code = 'K012-1';
-    return [l17, l16, l15, t14, t13, t12, o11, o10, o9, o8, o7, o6, o5, o4, o3, o2, o1];
+    return [t19, t18, l17, l16, l15, t14, t13, t12, o11, o10, o9, o8, o7, o6, o5, o4, o3, o2, o1];
   })();
 
   // 교회 관리 번호: 수락된 의뢰에서 만들고, 새벽별교회(예전에 청년부가 의뢰)를 하나 더 둔다
@@ -195,6 +199,7 @@
       o.result.texts = copy(a.p_texts); o.result.rev++; o.job = job('render', 0);
       return full(o);
     }
+    if (fn === 'after') { const o = find(a.p_id); o.after = a.p_due ? a.p_due <= kday(0) ? { state: 'open', asked: true, n: 0, close_on: kday(14) } : { state: 'wait', due: a.p_due, n: 0 } : { state: 'off', n: 0 }; return full(o); }
     if (fn === 'lecture') {
       if (o.status !== 'sent') throw bad('보고서를 보낸 뒤에 만들 수 있어요.');
       if (o.trimmed) throw bad('13개월이 지나 보고서를 지웠어요.');
