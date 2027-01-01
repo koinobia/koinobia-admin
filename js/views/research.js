@@ -2,8 +2,8 @@
    네 카드: 연구용 내보내기 · 코드북 · 지표 정의 · 수집 변경 기록. 서버 글은 모두 textContent로만 넣는다. 서버 041이 없으면 카드마다 한 줄 안내만 보인다. */
 (function () {
   const { el } = UI;
-  const APPS = [['', '전체'], ['koide', '코이데'], ['didako', '디다코'], ['telio', '텔리오']];
-  const APP_NAME = { koide: '코이데', didako: '디다코', telio: '텔리오' };
+  const APPS = [['', '전체'], ['koide', '코이데'], ['didako', '디다코'], ['dokima', '도키마'], ['telio', '텔리오']];
+  const APP_NAME = { koide: '코이데', didako: '디다코', dokima: '도키마', telio: '텔리오' };
   const KIND = { screen: '화면', action: '행동', error: '오류' };
   const LOG_KIND = { start: '보내기 시작', stop: '보내기 멈춤', rename: '이름 바꿈', unit: '숫자 뜻 바뀜', sender: '보내는 쪽 바뀜', metric: '지표 정의 바뀜', note: '메모' };
   const UNIT = { sec: '초' };

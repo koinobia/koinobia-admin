@@ -2,8 +2,8 @@
    계정·이름·직접 쓴 글은 서버에 오지 않는다(앱과 서버가 오류 글에서 이메일·긴 숫자·따옴표 안 글을 지운다). 글은 textContent로만 넣는다(UI.el). */
 (function () {
   const { el, toast } = UI;
-  const APP = { koide: '코이데', didako: '디다코', telio: '텔리오' };
-  const PLACE = { note: '노트', church: '교회', community: '공동체', app: '공동체·교회' };
+  const APP = { koide: '코이데', didako: '디다코', dokima: '도키마', telio: '텔리오' };
+  const PLACE = { note: '노트', check: '진단 페이지', church: '교회', community: '공동체', app: '공동체·교회' };
   const PLATFORM = { 'ios-app': '아이폰 앱', home: '홈 화면 앱', web: '브라우저' };
   const DEVICE = { phone: '휴대폰', tablet: '태블릿', pc: 'PC' };
   const DAYS = [[1, '오늘'], [7, '7일'], [30, '30일']];
@@ -50,7 +50,7 @@
       const kids = [h1,
         el('p', { class: 'aa-sum' }, '고치지 않은 오류 ' + open.length + '가지, 이 기간에 ' + open.reduce((n, i) => n + (Number(i.in_days) || 0), 0) + '번'),
         el('div', { class: 'aa-acts fb-bar', role: 'group', 'aria-label': '앱 거르기' },
-          ...[['', '모든 앱'], ['koide', '코이데'], ['didako', '디다코'], ['telio', '텔리오']].map(([k, n]) => el('button', { class: 'btn small ghost', type: 'button', 'aria-pressed': String(st.app === k), disabled: st.busy, onclick: () => { st.app = k; reload(); } }, n))),
+          ...[['', '모든 앱'], ['koide', '코이데'], ['didako', '디다코'], ['dokima', '도키마'], ['telio', '텔리오']].map(([k, n]) => el('button', { class: 'btn small ghost', type: 'button', 'aria-pressed': String(st.app === k), disabled: st.busy, onclick: () => { st.app = k; reload(); } }, n))),
         el('div', { class: 'aa-acts fb-bar', role: 'group', 'aria-label': '기간' },
           ...DAYS.map(([n, name]) => el('button', { class: 'btn small ghost', type: 'button', 'aria-pressed': String(st.days === n), disabled: st.busy, onclick: () => { st.days = n; reload(); } }, name)))];
       if (st.err) kids.push(el('p', { class: 'aa-err', role: 'alert' }, st.err));
