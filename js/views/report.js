@@ -6,9 +6,10 @@
   const SITE = 'https://koinobia.com/report';
   const STATE = { new: '새 의뢰', accepted: '확인 기다림', open: '응답 받는 중', few: '응답 부족', closed: '만드는 중', draft: '읽고 보내기', sent: '보냄', rejected: '거절', cancelled: '취소' };
   const PRODUCT = { A: '교인 전체', B: '섬기는 사람', C: '새가족', all: '교회 종합', T: '교사 세미나', L: '리더 세미나' };
-  // 세미나마다 다른 것. 주제는 koinobia-report의 report/topics, 설정 이름은 서버의 report_setting과 같다
+  // 세미나마다 다른 것. noTime은 설문에서 시간을 묻지 않는 세미나가 시간을 비웠을 때의 말이다. 주제는 koinobia-report의 report/topics, 설정 이름은 서버의 report_setting과 같다
   const SEM = {
-    T: { name: '교사 세미나', who: '선생님', key: 't', url: 'teacher-seminar', topic: { recall: '아이들이 기억하는 공과', wait: '묻고 기다리는 공과', plan: '공과 30분 다시 짜기', focus: '떠드는 반 이끌기' } },
+    T: { name: '교사 세미나', who: '선생님', key: 't', url: 'teacher-seminar', noTime: '정하지 않음 (60분)', topic: { recall: '아이들이 기억하는 공과', wait: '묻고 기다리는 공과', plan: '공과 30분 다시 짜기', focus: '떠드는 반 이끌기',
+      live: '주일에서 평일로 이어지는 공과', level: '수준이 다른 아이들과 함께 배우기', unsure: '모르는 질문을 받았을 때', stay: '새 친구가 머무는 반', absent: '오지 않는 아이에게 다가가기', parent: '부모와 함께 가르치기', begin: '처음 맡은 교사의 첫 달', last: '오래 섬기는 교사 모임' } },
     L: { name: '리더 세미나', who: '리더', key: 'l', url: 'leader-seminar', topic: { open: '말문이 열리는 모임', share: '함께 말하는 모임', seek: '함께 답을 찾는 모임', care: '힘든 이야기를 듣는 모임' } }
   };
   const sem = o => SEM[o.product] || null;
@@ -367,7 +368,7 @@
       if (f.topic === undefined) { f.topic = k.topic || ''; f.minutes = k.minutes ? String(k.minutes) : ''; }
       const pick = (label, key, opts, none) => {
         const id = 'rp-f-' + key;
-        const s = el('select', { class: 'field', id }, el('option', { value: '' }, enough ? S.who + '들 답으로 정하기' : none || '골라 주세요'), ...opts.map(([v, t]) => el('option', { value: v }, t)));
+        const s = el('select', { class: 'field', id }, el('option', { value: '' }, enough ? (key === 'minutes' && S.noTime) || S.who + '들 답으로 정하기' : none || '골라 주세요'), ...opts.map(([v, t]) => el('option', { value: v }, t)));
         s.value = f[key];
         s.addEventListener('change', () => { f[key] = s.value; });
         return [el('label', { class: 'f', for: id }, label), s];
@@ -391,7 +392,7 @@
         msg((pack ? '한 번에 ' : '') + t.minutes + '분. ' + (t.why === 'answers' ? S.who + ' ' + t.n + '명의 답으로 ' + (pack ? '차례를 ' : '') + '정했어요.' : t.why === 'default' ? (pack ? '정해 둔 차례로 만들었어요.' : '답으로 정하지 못해 기본 주제로 만들었어요.') : pack ? '고른 주제를 첫 번으로 놓았어요.' : '고른 주제로 만들었어요.')),
         ...list('어려운 것', t.hard), ...list('있었으면 하는 것', t.want), ...list('잘되고 있는 것', t.good), ...list('낼 수 있는 시간', t.time),
         t.n ? hint('3명보다 적게 고른 답은 나오지 않아요.') : null,
-        actions(btn(pack ? '계획표, 대본, 활동지 받기' : '대본과 활동지 받기', () => download(o))), hint('PDF ' + (r.pages || 0) + '쪽이에요. 교회에는 발표 자료(파워포인트)와 발표 화면도 함께 가요.' + (pack ? ' 네 주제의 파일은 압축 파일 하나로 묶어 보내요.' : '')))];
+        actions(btn(pack ? '계획표, 대본, 활동지 받기' : '대본과 활동지 받기', () => download(o))), hint('PDF ' + (r.pages || 0) + '쪽이에요. 발표 자료(파워포인트)와 발표 화면까지 모두 자료 완성 메일에 붙여 코이노비아 메일함으로 보내 두었어요.' + (pack ? ' 네 주제의 파일은 압축 파일 하나로 묶어 보내요.' : '')))];
       if (flags.length) out.push(el('div', { class: 'card st-note bad' }, ...flags.map(f => msg(f.kind + ': ' + f.note))));
       if (o.status === 'draft' && !sending) out.push(topicPart(o));
       const check = el('input', { type: 'checkbox' });
@@ -719,7 +720,7 @@
           ...counts.flatMap(([label, k]) => num(label, 'n' + k)),
           ...(t && st.list.l_accepting !== undefined ? select('상품', 'pack', [['', '한 주제'], ['1', '네 번 묶음']]) : []),
           ...(t && !f.pack ? select('주제 (' + t.who + (kind === 'L' ? '가' : '이') + ' 10명보다 적을 때)', 'topic', [['', t.who + '들 답으로 정하기'], ...Object.entries(t.topic)]) : []),
-          ...(t ? select('시간', 'minutes', [['', t.who + '들 답으로 정하기'], ['30', '30분'], ['60', '60분']]) : []),
+          ...(t ? select('시간', 'minutes', [['', t.noTime || t.who + '들 답으로 정하기'], ['30', '30분'], ['60', '60분']]) : []),
           ...field('원하는 날', 'want', { type: 'date' }),
           ...field('메모', 'memo', { rows: '4', maxlength: '1000' }),
           t ? null : el('label', { class: 'check' }, lecture, '해설 강의를 원해요'),
