@@ -153,13 +153,13 @@
       const liveOnes = items.filter(o => !ended(o)), doneOnes = items.filter(ended);
       const shown = st.filter === 'live' ? liveOnes : doneOnes;
       const out = [UI.withInfo(el('h1', null, NAME), [seminar ? '교회가 koinobia.com에서 보낸 교사 세미나 의뢰를 다뤄요. 수락하고, 만들어진 자료를 읽어 본 뒤 보내요.' : '교회가 koinobia.com에서 보낸 설문 의뢰를 다뤄요. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐서 보내요.',
-        seminar ? '설문, 자료 만들기, 메일은 일꾼이 아침 8시부터 밤 10시까지 한 시간마다 확인해서 해요.' : '계산, 해설 초안, PDF, 메일은 일꾼이 아침 8시부터 밤 10시까지 한 시간마다 확인해서 해요.'], { label: NAME + ' 도움말' }),
+        seminar ? '설문, 자료 만들기, 메일은 일꾼이 아침 8시부터 밤 11시까지 10분마다 확인해서 해요.' : '계산, 해설 초안, PDF, 메일은 일꾼이 아침 8시부터 밤 11시까지 10분마다 확인해서 해요.'], { label: NAME + ' 도움말' }),
       el('p', { class: 'aa-sum' }, '진행 중 ' + liveOnes.length + '건')];
       const hour = kst(Date.now()).getUTCHours(), seen = Date.parse(st.list.worker_seen || '');
       if (!st.list.worker_key) out.push(el('div', { class: 'card st-note bad' }, msg('일꾼 열쇠가 아직 없어요. 메일과 보고서가 만들어지지 않아요. docs/setup.md의 리포트 순서를 확인해 주세요.')));
-      else if (hour >= 11 && hour < 23 && (isNaN(seen) || Date.now() - seen > 3 * 36e5)) {
+      else if (hour >= 9 && hour < 23 && (isNaN(seen) || Date.now() - seen > 36e5)) {
         const t = isNaN(seen) ? '' : ' 마지막 확인: ' + md(st.list.worker_seen) + ' ' + kst(seen).toISOString().slice(11, 16);
-        out.push(el('div', { class: 'card st-note bad' }, msg('일꾼이 3시간 넘게 확인하러 오지 않았어요. GitHub의 koinobia-report 자동 실행을 확인해 주세요.' + t)));
+        out.push(el('div', { class: 'card st-note bad' }, msg('일꾼이 한 시간 넘게 확인하러 오지 않았어요. 구글 클라우드의 koinobia-report에서 Cloud Run 작업 report-worker를 확인해 주세요.' + t)));
       }
       if (!(seminar ? st.list.t_accepting : st.list.accepting)) out.push(hint('지금은 새 의뢰를 받지 않아요. 설정에서 바꿀 수 있어요.'));
       const tab = (k, label) => el('button', { class: 'btn small ghost', type: 'button', 'aria-pressed': String(st.filter === k), onclick: () => { st.filter = k; redraw(); } }, label);
@@ -186,7 +186,7 @@
         return el('div', { class: 'card st-note bad' }, msg(name + ': 실패했어요.'), j.note ? msg(j.note) : null,
           actions(btn('다시 하기', () => act(() => api.reportRetry(o.id), '다시 하도록 줄에 세웠어요.'))));
       }
-      return el('div', { class: 'card st-note' }, msg(name + ': 기다리는 중이에요. 일꾼이 한 시간마다 확인해요.'), j.note ? hint('지난번 까닭: ' + j.note) : null);
+      return el('div', { class: 'card st-note' }, msg(name + ': 기다리는 중이에요. 일꾼이 10분마다 확인해요.'), j.note ? hint('지난번 까닭: ' + j.note) : null);
     }
 
     function info(o) {
@@ -224,7 +224,7 @@
         hint('적은 글은 메일에 그대로 들어가요. 교회에 보내는 글이라 ~습니다로 적어 주세요.'),
         el('label', { class: 'check' }, mail, '담당자에게 거절 메일 보내기'),
         hint(o.email ? '장난이나 시험 의뢰면 꺼 주세요.' : '담당자 이메일이 없어 메일을 보낼 수 없어요.'),
-        hint('메일은 08시부터 22시 사이에 한 시간마다 보내요.'),
+        hint('메일은 08시부터 23시 사이에 10분마다 보내요.'),
         actions(btn('거절하기', () => {
           const send = mail.checked, text = String(st.form.note || '').trim();
           act(() => api.reportReject(o.id, send, text), send ? '거절했어요. 메일을 보낼 줄에 세웠어요.' : '거절했어요.');
