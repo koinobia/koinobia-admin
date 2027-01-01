@@ -12,7 +12,7 @@
     L: { name: '리더 세미나', who: '리더', key: 'l', url: 'leader-seminar', topic: { open: '말문이 열리는 모임', share: '함께 말하는 모임', seek: '함께 답을 찾는 모임', care: '힘든 이야기를 듣는 모임' } }
   };
   const sem = o => SEM[o.product] || null;
-  const isPack = o => !!(o.kit && o.kit.pack);   // 네 번 묶음
+  const isPack = o => !!(o.kit && o.kit.pack);   // 한 해 세미나
   const JOB = { mail_new: '새 의뢰 알림 메일', mail_accept: '수락 안내 메일', mail_note: '고칠 것 알림 메일', mail_open: '설문 링크 메일', mail_few: '응답 부족 알림 메일',
     analyze: '계산과 해설 초안', render: 'PDF 다시 만들기', mail_draft: '초안 완성 알림 메일', mail_send: '보고서 메일', mail_reject: '거절 메일', lecture: '강의 글 쓰기', mail_lecture: '강의 자료 메일' };
   const GROUPS = [['card', '요약'], ['rec', '제안'], ['text', '해설'], ['cross', '함께 본 결과'], ['plan', '할 일'], ['etc', '기타']];
@@ -176,7 +176,7 @@
       if (!shown.length) out.push(card(el('p', { class: 'msg us-empty' }, st.filter === 'live' ? '진행 중인 의뢰가 없어요.' : '끝난 의뢰가 없어요.')));
       else out.push(el('div', { class: 'nw-cards' }, ...shown.map(o => el('article', { class: 'nw-card' },
         el('button', { class: 'nw-card-main', type: 'button', onclick: () => openOrder(o.id) },
-          el('span', { class: 'nw-card-title' }, o.church), el('span', { class: 'nw-card-sum' }, seminar ? seminar.who + ' ' + ((o.expected || {})[kind] || 0) + '명' + (isPack(o) ? ', 네 번 묶음' : '') : product(o))),
+          el('span', { class: 'nw-card-title' }, o.church), el('span', { class: 'nw-card-sum' }, seminar ? seminar.who + ' ' + ((o.expected || {})[kind] || 0) + '명' + (isPack(o) ? ', 한 해 세미나' : '') : product(o))),
         el('div', { class: 'nw-card-foot' }, pill(o), el('span', { class: 'nw-card-meta' }, next(o)))))));
       return out;
     }
@@ -204,7 +204,7 @@
       add('원하는 날', md(o.want));
       if (sem(o)) {
         const k = o.kit || {}, by = sem(o).who + '들 답으로 정하기';
-        if (k.pack) add('상품', '네 번 묶음 (네 주제와 한 해 계획표)');
+        if (k.pack) add('상품', '한 해 세미나 (네 주제와 한 해 계획표)');
         add(k.pack ? '첫 주제' : '주제', sem(o).topic[k.topic] || by);
         add('시간', k.minutes ? k.minutes + '분' : by);
       } else add('해설 강의', o.lecture ? '원해요' : '원하지 않아요');
@@ -386,7 +386,7 @@
       if (!t) return [card(msg('자료가 아직 없어요.'))];
       const sending = pending(o, 'mail_send'), flags = r.flags || [], S = sem(o), pack = t.pack || null;
       const list = (name, a) => (a && a.length ? [lab(name), msg(a.map(x => x[0] + ' ' + x[1] + '명').join(', '))] : []);
-      const out = [form(h2(pack ? '네 번 묶음' : S.topic[t.topic] || t.topic),
+      const out = [form(h2(pack ? '한 해 세미나' : S.topic[t.topic] || t.topic),
         pack ? el('ol', { class: 'rp-pack' }, ...pack.map(x => el('li', null, S.topic[x] || x))) : null,
         msg((pack ? '한 번에 ' : '') + t.minutes + '분. ' + (t.why === 'answers' ? S.who + ' ' + t.n + '명의 답으로 ' + (pack ? '차례를 ' : '') + '정했어요.' : t.why === 'default' ? (pack ? '정해 둔 차례로 만들었어요.' : '답으로 정하지 못해 기본 주제로 만들었어요.') : pack ? '고른 주제를 첫 번으로 놓았어요.' : '고른 주제로 만들었어요.')),
         ...list('어려운 것', t.hard), ...list('있었으면 하는 것', t.want), ...list('잘되고 있는 것', t.good), ...list('낼 수 있는 시간', t.time),
@@ -717,7 +717,7 @@
           ...(f.product === 'dept' ? select('어떤 부서', 'audience', [['youth', '청소년부'], ['young', '청년부'], ['adult', '장년부서'], ['church', '작은 교회 전체']]) : []),
           ...(t || (f.product === 'dept' && f.audience !== 'church') ? field(t ? '부서 이름 (선택)' : '부서 이름', 'dept', { type: 'text', maxlength: '30', autocomplete: 'off' }) : []),
           ...counts.flatMap(([label, k]) => num(label, 'n' + k)),
-          ...(t && st.list.l_accepting !== undefined ? select('상품', 'pack', [['', '한 주제'], ['1', '네 번 묶음']]) : []),
+          ...(t && st.list.l_accepting !== undefined ? select('상품', 'pack', [['', '한 번 세미나'], ['1', '한 해 세미나']]) : []),
           ...(t && !f.pack ? select('주제 (' + t.who + (kind === 'L' ? '가' : '이') + ' 10명보다 적을 때)', 'topic', [['', t.who + '들 답으로 정하기'], ...Object.entries(t.topic)]) : []),
           ...(t ? select('시간', 'minutes', [['', t.who + '들 답으로 정하기'], ['30', '30분'], ['60', '60분']]) : []),
           ...field('원하는 날', 'want', { type: 'date' }),
@@ -737,7 +737,7 @@
         kind === 'L' && !on ? hint('‘힘든 이야기를 듣는 모임’은 목회자나 상담을 공부한 분이 대본을 읽어 본 뒤에 켜 주세요.') : null,
         want ? sure(want === 'on' ? '켜면 koinobia.com에서 누구나 ' + NAME + '를 의뢰할 수 있어요.' : '끄면 새 의뢰를 받지 않아요. 진행 중인 의뢰는 그대로예요.', '바꾸기', () => set(key, want)) : null,
         ...field('무료로 맡을 교회 수', free, { type: 'number', min: '0', max: '999' }, s[free]),
-        hint('이만큼 수락하면 접수가 저절로 닫혀요. 비우면 한 주제에 19,900원, 네 번 묶음에 49,900원을 받아요.'),
+        hint('이만큼 수락하면 접수가 저절로 닫혀요. 비우면 한 번 세미나에 19,900원, 한 해 세미나에 49,900원을 받아요.'),
         actions(btn('저장', () => set(free, String(st.form[free]).trim()))));
     }
 
