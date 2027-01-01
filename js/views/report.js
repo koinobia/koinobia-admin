@@ -10,7 +10,7 @@
   const SEM = {
     T: { name: '교사 세미나', who: '선생님', key: 't', url: 'teacher-seminar', noTime: '정하지 않음 (60분)', topic: { recall: '아이들이 기억하는 공과', wait: '묻고 기다리는 공과', plan: '공과 30분 다시 짜기', focus: '떠드는 반 이끌기',
       live: '주일에서 평일로 이어지는 공과', level: '수준이 다른 아이들과 함께 배우기', unsure: '모르는 질문을 받았을 때', stay: '새 친구가 머무는 반', absent: '오지 않는 아이에게 다가가기', parent: '부모와 함께 가르치기', begin: '처음 맡은 교사의 첫 달', last: '오래 섬기는 교사 모임' } },
-    L: { name: '리더 세미나', who: '리더', key: 'l', url: 'leader-seminar', topic: { open: '말문이 열리는 모임', share: '함께 말하는 모임', seek: '함께 답을 찾는 모임', care: '힘든 이야기를 듣는 모임' } }
+    L: { name: '리더 세미나', who: '리더', key: 'l', url: 'leader-seminar', topic: { open: '말문이 열리는 모임', share: '함께 말하는 모임', seek: '함께 답을 찾는 모임', life: '생활로 이어지는 나눔', back: '본문으로 돌아오는 모임', join: '새 사람이 머무는 모임', first: '처음 맡은 리더의 첫 달', care: '힘든 이야기를 듣는 모임' } }
   };
   const sem = o => SEM[o.product] || null;
   const isPack = o => !!(o.kit && o.kit.pack);   // 한 해 세미나
