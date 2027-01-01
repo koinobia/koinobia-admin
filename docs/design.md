@@ -9,7 +9,7 @@
 
 | 약속 | 어떻게 지키나 | 확인 방법 |
 |---|---|---|
-| 기록 내용이 안 보인다 | 이름·기도제목·기록 글을 부르는 서버 함수를 만들지 않는다. 예외는 운영자가 읽으라고 받은 글 여덟뿐: 의견함 글, 교회 신청서(연락처·대표 목사님 이름), 공동체 신고 상세, 디다코 응원 글(보낸 사람이 서버에 없다), 문의함 글과 보낸 분의 이메일(2026-12-13, 답을 그 사람에게 보내려고 계정과 이어진다), 개인정보 요청 글(요청한 계정의 이메일과 함께, 2026-12-13), 리포트 의뢰(교회 담당자의 이름·이메일·연락처, 의뢰 메모와 교회가 적은 고칠 말, 2026-12-24), 의뢰받은 설문의 이름 없는 응답(의뢰 설문만, 닫은 뒤에만 한 건씩, 2026-12-24). 디다코 교재 원고는 모두에게 공개되는 자료이고 사람이 적은 기록이 아니라서 넷에 세지 않는다 | `js/api.js`가 부르는 함수 목록이 4장 표와 같은지, 여덟 밖에 글을 싣는 함수가 없는지 |
+| 기록 내용이 안 보인다 | 이름·기도제목·기록 글을 부르는 서버 함수를 만들지 않는다. 예외는 운영자가 읽으라고 받은 글 아홉뿐: 세미나를 받은 교회 담당자의 후기, 의견함 글, 교회 신청서(연락처·대표 목사님 이름), 공동체 신고 상세, 디다코 응원 글(보낸 사람이 서버에 없다), 문의함 글과 보낸 분의 이메일(2026-12-13, 답을 그 사람에게 보내려고 계정과 이어진다), 개인정보 요청 글(요청한 계정의 이메일과 함께, 2026-12-13), 리포트 의뢰(교회 담당자의 이름·이메일·연락처, 의뢰 메모와 교회가 적은 고칠 말, 2026-12-24), 의뢰받은 설문의 이름 없는 응답(의뢰 설문만, 닫은 뒤에만 한 건씩, 2026-12-24). 디다코 교재 원고는 모두에게 공개되는 자료이고 사람이 적은 기록이 아니라서 넷에 세지 않는다 | `js/api.js`가 부르는 함수 목록이 4장 표와 같은지, 여덟 밖에 글을 싣는 함수가 없는지 |
 | 이용 통계의 선 4가지를 지킨다 | 이름·내용을 모으지 않는다, 개인 단위로 안 보여 준다, 13개월만 본다, 처리방침을 먼저 한다(`usage-stats.md`). 2026-11-20부터 5명 미만 가림은 없다(서버 038). 옛 서버가 `small`을 주면 0이 아니라 '5명 미만'으로 그린다 | 데모 `?demo=small`·`?demo=empty`, 결과에 사람·교회 번호가 없는지 |
 | 교회끼리·사람끼리 순위·비교가 없다 | 교회 목록은 만든 순서, "많은 순" 정렬 없음, 이용 통계는 교회 구분 없이 앱 전체 합계만 | 화면 검토 |
 | 교회 안의 교재 편성·리더 지정이 없다 | 교회·부서·사랑방에 교재를 고르거나 편성하는 칸·버튼, 부서·사랑방 편성, 리더 지정을 만들지 않는다. 교회 단위까지만. 예외: **교재 메뉴**는 디다코가 내는 기본 교재의 원고(공개 자료)를 서버에서 관리할 뿐 교회·사람과 이어지지 않는다 [리포트] 해설의 '할 일 교재' 칸은 보고서에 적는 글이고 앱의 교재 편성이 아니다(2026-12-24). | 교재 메뉴 밖의 화면과 코드에 교재·편성·리더 낱말이 없는지, 교재 메뉴가 교회·사람 번호를 부르지 않는지 |
@@ -49,7 +49,7 @@
 | 의견함 | `admin_feedback_list`, `admin_feedback_mark_read`(006) |
 | 응원 글 | `didako_support_cheer_list`(gbs `supabase/037`, 디다코 번호. 안에서 앱 관리자를 본다) |
 | 합계·교회 카드의 이번 주 | `admin_church_usage`, `admin_support_sums`, `admin_leave_reasons`(060. 모두 안에서 앱 관리자를 본다. 1~4명은 `{n:null, small:true}`로 가려 온다) |
-| 리포트 | `admin_report_list`, `_get`, `_add`, `_accept`, `_reject`, `_paid`, `_questions`, `_close`, `_extend`, `_go`, `_topic`(세미나의 주제와 시간), `_texts`, `_redo`, `_pdf`, `_send`, `_lecture`, `_cancel`, `_delete`, `_rows`, `_retry`, `_setting_get`, `_setting_set`(pray-for가 아니라 koinobia-report 저장소 `supabase/001_report.sql`, 같은 Supabase. 모두 안에서 앱 관리자를 본다) |
+| 리포트 | `admin_report_list`, `_get`, `_add`, `_accept`, `_reject`, `_paid`, `_questions`, `_close`, `_extend`, `_go`, `_topic`(세미나의 주제와 시간), `_texts`, `_redo`, `_pdf`, `_send`, `_lecture`, `_after`(세미나 한 달 뒤 설문을 보낼 날), `_cancel`, `_delete`, `_rows`, `_retry`, `_setting_get`, `_setting_set`(pray-for가 아니라 koinobia-report 저장소 `supabase/001_report.sql`, 같은 Supabase. 모두 안에서 앱 관리자를 본다) |
 | 교재 | `didako_base_list`, `didako_base_guides`, `didako_base_guides_status`, `didako_base_guides_seed`, `didako_base_save`, `didako_base_hide`, `didako_base_delete`, `didako_base_print_list`, `didako_base_print_save`(gbs `supabase/005`·`007`·`032`·`034`, 디다코 번호. 모두 안에서 앱 관리자를 본다) |
 | 공동체 | `admin_community_list`(pray-for 062, 두 앱 공동체 목록과 앱별 합계, 모임장 계정 이메일), `admin_community_health`, `admin_community_lookup`, `admin_community_close`(005·006), `admin_community_reports`(036), `admin_community_report_done`·`admin_community_member_remove`(pray-for 050), 디다코 `didako_admin_cm_reports`·`didako_admin_cm_lookup`·`didako_admin_cm_close`·`didako_admin_cm_report_done`·`didako_admin_cm_member_remove`(gbs 003·042), 도키마 `dokima_admin_group_list`·`dokima_admin_group_set`(dokima 004), 텔리오 `telio_admin_group_list`·`telio_admin_group_set`(prokope 002) |
 | 나쁜 말 | `admin_word_list`, `admin_word_add`, `admin_word_remove`, `admin_word_restore`, `admin_word_test`(059). 걸러내기 자체는 049·gbs 041의 서버 자동 확인이 한다 |
@@ -69,6 +69,7 @@
 - 그래프마다 '표 CSV(운영용)' 단추가 있다(`js/csv.js`). UTF-8 BOM, `#` 머리말(표·앱·기간·내보낸 날·지표 정의 판 m1·운영용 안내), `= + - @`로 시작하는 글자 칸은 앞에 `'`를 붙인다. 파일은 화면에 보이는 표와 같은 값이고 사람·교회 번호는 들어 있지 않다. 새 서버 호출·외부 주소가 없어 CSP는 그대로다.
 
 ## 5. 결정 기록
+- **2027-01-01 보낸 세미나에 '한 달 뒤 설문' 칸을 더한다.** 까닭: 사용자가 세미나 한 달 뒤에 세 가지를 묻는 짧은 설문을 하자고 정함. 보낼 날은 서버가 정하고(세미나 하는 날에서 4주 뒤) 운영자가 바꾸거나 보내지 않을 수 있다. 답은 10명 이상일 때 합계만 보인다. 담당자의 후기와 사이트에 실어도 되는지(교회 이름을 적을지 따로)를 보여 준다. 허락은 담당자가 거둘 수 있으므로 싣기 전에 이 칸에서 다시 본다.
 - **2027-01-01 [교사 세미나]의 주제를 열두 가지로 늘린다(koinobia-report `report/training.py`).** 까닭: 사용자가 맞춤 교육이 되려면 물음과 주제가 더 다양해야 한다고 정함. 화면은 `SEM.T.topic`에 이름만 더했다. 네 파일은 서버에 두지 않고 자료 완성 메일에 붙여 받으므로(사용자: 발표 PDF만 온다), 안내 글도 그렇게 고쳤다.
 - **2027-01-01 [리더 세미나] 메뉴와 '네 번 묶음'을 더한다(koinobia-report 서버의 상품 L).** 까닭: 사용자가 세미나를 교사, 리더, 부모, 재정, 결혼 다섯 분야로 넓히기로 했고, 여러 주제를 원하는 교회에는 한 분야의 네 주제와 한 해 계획표를 묶어 주기로 정함(한 주제 19,900원, 묶음 49,900원). 화면 코드는 그대로 `report.js` 하나이고 분야마다 다른 것은 `SEM` 표에만 둔다. 묶음은 주제 대신 네 주제의 차례를 보여 주고, 운영자는 첫 주제만 바꿀 수 있다. 접수와 무료로 맡을 교회 수는 분야마다 따로 둔다.
 - **2027-01-01 보이는 이름을 바꾼다: '한 주제'는 '한 번 세미나', '네 번 묶음'은 '한 해 세미나'.** 까닭: 사용자가 '네 번 묶음'이 잘 이해되지 않는다고 했다. 값(19,900원, 49,900원)과 내용, 서버의 `kit.pack`은 그대로다.

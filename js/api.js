@@ -172,6 +172,7 @@
     reportPdf: id => rpc('admin_report_pdf', { p_id: id }),          // {pdf(base64), pages, fresh}
     reportSend: (id, read) => rpc('admin_report_send', { p_id: id, p_read: read === true }),
     reportLecture: (id, anew) => rpc('admin_report_lecture', { p_id: id, p_new: anew === true }),   // 해설 강의 자료. anew면 글을 새로 쓴다
+    reportAfter: (id, due) => rpc('admin_report_after', { p_id: id, p_due: due || null }),   // 세미나 한 달 뒤 설문을 보낼 날. 비우면 보내지 않는다
     reportCancel: id => rpc('admin_report_cancel', { p_id: id }),
     reportDelete: (id, church) => rpc('admin_report_delete', { p_id: id, p_church: church }),
     reportRows: surveyId => rpc('admin_report_rows', { p_survey: surveyId }),  // {questions, rows}

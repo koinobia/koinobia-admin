@@ -15,7 +15,8 @@
   const sem = o => SEM[o.product] || null;
   const isPack = o => !!(o.kit && o.kit.pack);   // 한 해 세미나
   const JOB = { mail_new: '새 의뢰 알림 메일', mail_accept: '수락 안내 메일', mail_note: '고칠 것 알림 메일', mail_open: '설문 링크 메일', mail_few: '응답 부족 알림 메일',
-    analyze: '계산과 해설 초안', render: 'PDF 다시 만들기', mail_draft: '초안 완성 알림 메일', mail_send: '보고서 메일', mail_reject: '거절 메일', lecture: '강의 글 쓰기', mail_lecture: '강의 자료 메일' };
+    analyze: '계산과 해설 초안', render: 'PDF 다시 만들기', mail_draft: '초안 완성 알림 메일', mail_send: '보고서 메일', mail_reject: '거절 메일', lecture: '강의 글 쓰기', mail_lecture: '강의 자료 메일',
+    mail_after: '한 달 뒤 설문 메일', mail_after_done: '한 달 뒤 설문의 답 메일', mail_say: '후기 알림 메일' };
   const GROUPS = [['card', '요약'], ['rec', '제안'], ['text', '해설'], ['cross', '함께 본 결과'], ['plan', '할 일'], ['etc', '기타']];
   const EMAIL = /^[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;]+$/;
   const CONFLICT = '다른 곳에서 먼저 고쳤어요';
@@ -408,6 +409,29 @@
       return out;
     }
 
+    // 세미나 한 달 뒤의 짧은 설문과 교회 담당자의 후기. 옛 서버는 after를 주지 않아 칸을 그리지 않는다
+    function afterPart(o) {
+      const a = o.after;
+      if (o.status !== 'sent' || a === undefined) return null;
+      const out = [h2('한 달 뒤 설문')];
+      if (a && a.state === 'open') out.push(msg(md(a.close_on) + '까지 받아요. 지금 ' + a.n + '명이 답했어요.'));
+      else if (a && a.state === 'closed') {
+        if (a.sums) a.sums.forEach(q => out.push(lab(q.title), msg(q.rows.filter(x => x[1] != null).map(x => x[0] + ' ' + x[1] + '명').join(', ') || '3명 이상 고른 답이 없어요.')));
+        else out.push(msg(a.asked ? a.n + '명이 답했어요. 10명보다 적어 세지 않았어요.' : '사람이 10명보다 적은 교회라 설문 없이 나눌 말과 후기 부탁만 보냈어요.'));
+      } else {
+        out.push(msg(!a ? '보낼 날을 아직 정하지 않았어요.' : a.state === 'off' ? '보내지 않기로 한 의뢰예요.' : md(a.due) + '에 담당자에게 메일이 가요.'),
+          ...field('보낼 날', 'after', { type: 'date', min: today(), max: today(365) }, a && a.state === 'wait' ? a.due : today(28)),
+          hint('세미나를 한 날에서 4주 뒤가 알맞아요. 오늘을 고르면 바로 보내요.'),
+          actions(btn('이 날 보내기', () => {
+            const v = st.form.after;
+            if (!v) { st.err = '보낼 날을 골라 주세요.'; toast(st.err); return redraw(); }
+            act(async () => { const r = await api.reportAfter(o.id, v); delete st.form.after; return r; }, '보낼 날을 정했어요.');
+          }), a && a.state === 'wait' ? btn('보내지 않기', () => act(async () => { const r = await api.reportAfter(o.id, null); delete st.form.after; return r; }, '보내지 않기로 했어요.'), { cls: 'ghost' }) : null));
+      }
+      if (a && a.say) out.push(lab('후기'), msg(a.say), hint(a.say_ok ? '사이트에 실어도 된다고 했어요. 교회 이름은 ' + (a.say_named ? '함께 적어도 돼요.' : '적지 말아 주세요.') : '사이트에 싣는 것은 허락하지 않았어요.'));
+      return form(...out);
+    }
+
     function fewPart(o) {
       const ok = (o.surveys || []).filter(s => s.n >= 10), short = (o.surveys || []).filter(s => !(s.n >= 10));
       let go = null;
@@ -664,7 +688,7 @@
         out.push(card(msg('13개월이 지나 보고서를 지웠고 이름 없는 합계표만 남아 있어요. 설문을 닫은 지 3년이 되면 모두 지워요.')));
       } else if (o.status === 'draft' || o.status === 'sent') {
         const r = sem(o) ? kitPart(o) : resultPart(o);
-        if (Array.isArray(r)) out.push(...r, rowsPart(o));
+        if (Array.isArray(r)) out.push(...r, sem(o) ? afterPart(o) : null, rowsPart(o));
         else out.push(...r.edit, rowsPart(o), r.send, r.lecture);
       } else out.push(rowsPart(o));
       out.push(dangerPart(o));
