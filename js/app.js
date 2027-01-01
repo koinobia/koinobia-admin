@@ -8,7 +8,10 @@
   const S = { today: null, sess: null, admin: false, seq: 0, last: 0 };
   const BASE_TITLE = document.title;
   const EVERY = 5 * 60 * 1000;   // 열어 둔 화면의 '오늘' 숫자를 이 간격으로 조용히 다시 받는다
-  const curKey = () => { const m = location.hash.match(/^#\/([a-z]+)/); return m && MENU.some(x => x[0] === m[1]) ? m[1] : 'today'; };
+  // 교사 세미나와 리더 세미나 메뉴는 [교육] 하나로 합쳤다(2027-01-02). 이미 보낸 알림 메일의 옛 주소는 그 분야를 고른 채로 연다
+  const OLD_EDU = { seminar: 'T', leader: 'L' };
+  const hashKey = () => (location.hash.match(/^#\/([a-z]+)/) || [])[1] || '';
+  const curKey = () => { const k = OLD_EDU[hashKey()] ? 'edu' : hashKey(); return MENU.some(x => x[0] === k) ? k : 'today'; };
 
   const loading = () => el('p', { class: 'loading' }, '불러오는 중…');
   // shell: 메뉴 뼈대가 있는 화면이면 true. 로그인·관리자 아님·오류 화면은 예전처럼 위 막대 + 가운데 카드로 둔다
@@ -110,8 +113,7 @@
   }
 
   async function showShell() {
-    const m = location.hash.match(/^#\/([a-z]+)/);
-    const cur = m && MENU.some(x => x[0] === m[1]) ? m[1] : 'today';
+    const cur = curKey();
     const my = ++S.seq;           // 늦게 온 옛 요청은 버린다
     let body;
     Nav.remember(cur);
@@ -212,7 +214,7 @@
       body = Views.cheers.render(d);
     } else if (cur === 'sums') {
       body = Views.sums.render();
-    } else if (cur === 'report' || cur === 'seminar' || cur === 'leader') {
+    } else if (cur === 'report' || cur === 'edu') {
       let d;
       try { d = { list: await api.reportList() }; }
       catch (e) {
@@ -220,7 +222,7 @@
         d = { error: e.code === 'sql' ? '리포트 서버 SQL이 아직 없어요. docs/setup.md의 안내대로 001_report.sql과 002_report_templates.sql을 넣으면 리포트를 볼 수 있어요.' : (e.message || '불러오지 못했어요.') };
       }
       if (my !== S.seq) return;
-      body = Views.report.render(d, { seminar: 'T', leader: 'L' }[cur]);
+      body = Views.report.render(d, cur === 'edu', OLD_EDU[hashKey()]);
     } else if (cur === 'books') {
       let d;
       try {
