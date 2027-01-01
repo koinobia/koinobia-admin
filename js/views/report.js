@@ -159,7 +159,7 @@
       const items = ((st.list && st.list.items) || []).filter(o => (edu ? sem(o) && (!st.field || o.product === st.field) : !sem(o)));
       const liveOnes = items.filter(o => !ended(o)), doneOnes = items.filter(ended);
       const shown = st.filter === 'live' ? liveOnes : doneOnes;
-      const out = [UI.withInfo(el('h1', null, NAME), [edu ? '교회가 koinobia.com에서 보낸 교육 의뢰를 다뤄요. 수락하고, 만들어진 자료를 읽어 본 뒤 보내요.' : '교회가 koinobia.com에서 보낸 설문 의뢰를 다뤄요. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐서 보내요.',
+      const out = [UI.withInfo(el('h1', null, NAME), [edu ? '교회가 koinobia.com에서 보낸 세미나 의뢰를 다뤄요. 수락하고, 만들어진 자료를 읽어 본 뒤 보내요.' : '교회가 koinobia.com에서 보낸 설문 의뢰를 다뤄요. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐서 보내요.',
         edu ? '설문, 자료 만들기, 메일은 일꾼이 아침 8시부터 밤 11시까지 10분마다 확인해서 해요.' : '계산, 해설 초안, PDF, 메일은 일꾼이 아침 8시부터 밤 11시까지 10분마다 확인해서 해요.'], { label: NAME + ' 도움말' }),
       el('p', { class: 'aa-sum' }, '진행 중 ' + liveOnes.length + '건')];
       const hour = kst(Date.now()).getUTCHours(), seen = Date.parse(st.list.worker_seen || '');
@@ -735,7 +735,7 @@
           try { st.cur = await api.reportGet(o.id); } catch (e) { st.err = '바뀐 내용을 다시 받지 못했어요. 새로 고침을 눌러 주세요.'; }
         });
       }
-      return [el('button', { class: 'link', type: 'button', onclick: () => toList(false) }, '목록으로'), el('h1', null, edu ? '교육 의뢰 직접 넣기' : '의뢰 직접 넣기'),
+      return [el('button', { class: 'link', type: 'button', onclick: () => toList(false) }, '목록으로'), el('h1', null, edu ? '세미나 의뢰 직접 넣기' : '의뢰 직접 넣기'),
         st.err ? el('p', { class: 'aa-err', role: 'alert' }, st.err) : null,
         form(...(edu ? select('분야', 'product', Object.entries(SEM).map(([k, x]) => [k, x.field])) : []),
           ...field('교회 이름', 'church', { type: 'text', maxlength: '40', autocomplete: 'off' }),
