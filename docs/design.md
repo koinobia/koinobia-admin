@@ -49,7 +49,7 @@
 | 의견함 | `admin_feedback_list`, `admin_feedback_mark_read`(006) |
 | 응원 글 | `didako_support_cheer_list`(gbs `supabase/037`, 디다코 번호. 안에서 앱 관리자를 본다) |
 | 합계·교회 카드의 이번 주 | `admin_church_usage`, `admin_support_sums`, `admin_leave_reasons`(060. 모두 안에서 앱 관리자를 본다. 1~4명은 `{n:null, small:true}`로 가려 온다) |
-| 리포트 | `admin_report_list`, `_get`, `_add`, `_accept`, `_reject`, `_paid`, `_questions`, `_close`, `_extend`, `_go`, `_texts`, `_redo`, `_pdf`, `_send`, `_lecture`, `_cancel`, `_delete`, `_rows`, `_retry`, `_setting_get`, `_setting_set`(pray-for가 아니라 koinobia-report 저장소 `supabase/001_report.sql`, 같은 Supabase. 모두 안에서 앱 관리자를 본다) |
+| 리포트 | `admin_report_list`, `_get`, `_add`, `_accept`, `_reject`, `_paid`, `_questions`, `_close`, `_extend`, `_go`, `_topic`(교사 세미나의 주제와 시간), `_texts`, `_redo`, `_pdf`, `_send`, `_lecture`, `_cancel`, `_delete`, `_rows`, `_retry`, `_setting_get`, `_setting_set`(pray-for가 아니라 koinobia-report 저장소 `supabase/001_report.sql`, 같은 Supabase. 모두 안에서 앱 관리자를 본다) |
 | 교재 | `didako_base_list`, `didako_base_guides`, `didako_base_guides_status`, `didako_base_guides_seed`, `didako_base_save`, `didako_base_hide`, `didako_base_delete`, `didako_base_print_list`, `didako_base_print_save`(gbs `supabase/005`·`007`·`032`·`034`, 디다코 번호. 모두 안에서 앱 관리자를 본다) |
 | 공동체 | `admin_community_list`(pray-for 062, 두 앱 공동체 목록과 앱별 합계, 모임장 계정 이메일), `admin_community_health`, `admin_community_lookup`, `admin_community_close`(005·006), `admin_community_reports`(036), `admin_community_report_done`·`admin_community_member_remove`(pray-for 050), 디다코 `didako_admin_cm_reports`·`didako_admin_cm_lookup`·`didako_admin_cm_close`·`didako_admin_cm_report_done`·`didako_admin_cm_member_remove`(gbs 003·042), 도키마 `dokima_admin_group_list`·`dokima_admin_group_set`(dokima 004), 텔리오 `telio_admin_group_list`·`telio_admin_group_set`(prokope 002) |
 | 나쁜 말 | `admin_word_list`, `admin_word_add`, `admin_word_remove`, `admin_word_restore`, `admin_word_test`(059). 걸러내기 자체는 049·gbs 041의 서버 자동 확인이 한다 |
@@ -69,6 +69,7 @@
 - 그래프마다 '표 CSV(운영용)' 단추가 있다(`js/csv.js`). UTF-8 BOM, `#` 머리말(표·앱·기간·내보낸 날·지표 정의 판 m1·운영용 안내), `= + - @`로 시작하는 글자 칸은 앞에 `'`를 붙인다. 파일은 화면에 보이는 표와 같은 값이고 사람·교회 번호는 들어 있지 않다. 새 서버 호출·외부 주소가 없어 CSP는 그대로다.
 
 ## 5. 결정 기록
+- **2027-01-01 [리포트] 메뉴에서 교사 세미나(상품 T)도 다룬다.** 까닭: 사용자가 강사 없이 하는 교사 교육 자료를 리포트처럼 상품으로 만들기를 바람. 의뢰, 설문, 메일이 리포트와 같은 길이라 메뉴를 따로 두지 않았다. 글을 고치는 칸 대신 주제와 시간을 고르는 칸이 있고, 접수와 무료로 맡을 교회 수는 리포트와 따로 둔다. 답은 3명 이상 고른 것만 합계로 보인다.
 - **2026-12-26 운영자 사이트를 깃허브 페이지에서 클라우드플레어(Workers 정적 파일)로 옮긴다. 주소(admin.koinobia.com)와 화면은 그대로다.** 까닭: 깃허브 페이지는 약관상 온라인 사업용으로 쓸 수 없고, 코이노비아 리포트를 유료로 받기 전에 사이트와 일꾼을 정리하기로 했다(사용자). 설정은 `wrangler.jsonc`와 `.assetsignore`, 합치면 클라우드플레어가 저절로 올린다. 서버(Supabase)와 코드 규칙은 바뀌지 않는다.
 - **2026-12-26 강의 자료는 화면 PDF와 대본 PDF로 받고 파워포인트는 수정용으로만 붙인다.** 까닭: 여는 프로그램의 글꼴에 따라 파워포인트의 글자가 겹쳤다(koinobia-report #21).
 - **2026-12-26 해설 강의 자료의 AI 글은 모아서 처리하는 일로 맡긴다(값이 절반, 보통 몇 시간, 늦으면 하루).** 까닭: 사용자가 한 번에 2달러쯤 드는 비용을 아까워했고, 강의 자료는 급하지 않다. 서버와 일꾼은 koinobia-report.
