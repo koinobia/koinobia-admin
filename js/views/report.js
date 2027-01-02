@@ -1,21 +1,23 @@
-/* 리포트: 교회가 의뢰한 이름 없는 설문(코이노비아 리포트)과 교육(교사 세미나 T, 리더 세미나 L, 부모 세미나 P, 재정 세미나 M)을 다룬다. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐 보낸다. 보낸 뒤에는 해설 강의 자료를 만든다.
+/* 리포트: 교회가 의뢰한 이름 없는 설문(코이노비아 리포트)과 교육(교사 세미나 T, 리더 세미나 L, 부모 세미나 P, 재정 세미나 M, 결혼 세미나 W)을 다룬다. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐 보낸다. 보낸 뒤에는 해설 강의 자료를 만든다.
    담당자 연락처, 의뢰 메모, 이름 없는 응답은 화면 메모리에서만 쓴다(저장소에 적지 않는다). 글은 모두 textContent로만 넣는다(UI.el).
    교회끼리 순위나 비교는 없다. 목록은 서버가 준 순서(새 것이 위) 그대로다. */
 (function () {
   const { el, toast } = UI;
   const SITE = 'https://koinobia.com/report';
   const STATE = { new: '새 의뢰', accepted: '확인 기다림', open: '응답 받는 중', few: '응답 부족', closed: '만드는 중', draft: '읽고 보내기', sent: '보냄', rejected: '거절', cancelled: '취소' };
-  const PRODUCT = { A: '교인 전체', B: '섬기는 사람', C: '새가족', all: '교회 종합', T: '교사 세미나', L: '리더 세미나', P: '부모 세미나', M: '재정 세미나' };
+  const PRODUCT = { A: '교인 전체', B: '섬기는 사람', C: '새가족', all: '교회 종합', T: '교사 세미나', L: '리더 세미나', P: '부모 세미나', M: '재정 세미나', W: '결혼 세미나' };
   // 세미나마다 다른 것. noTime은 설문에서 시간을 묻지 않는 세미나가 시간을 비웠을 때의 말이다. 주제는 koinobia-report의 report/topics, 설정 이름은 서버의 report_setting과 같다
   const SEM = {
     T: { name: '교사 세미나', field: '교사', who: '선생님', key: 't', url: 'teacher-seminar', noTime: '정하지 않음 (60분)', topic: { recall: '아이들이 기억하는 공과', wait: '묻고 기다리는 공과', plan: '공과 30분 다시 짜기', focus: '떠드는 반 이끌기',
       live: '주일에서 평일로 이어지는 공과', level: '수준이 다른 아이들과 함께 배우기', unsure: '모르는 질문을 받았을 때', stay: '새 친구가 머무는 반', absent: '오지 않는 아이에게 다가가기', parent: '부모와 함께 가르치기', begin: '처음 맡은 교사의 첫 달', last: '오래 섬기는 교사 모임' } },
     L: { name: '리더 세미나', field: '리더', who: '리더', key: 'l', url: 'leader-seminar', noTime: '정하지 않음 (60분)', topic: { open: '말문이 열리는 모임', share: '함께 말하는 모임', seek: '함께 답을 찾는 모임', life: '생활로 이어지는 나눔', back: '본문으로 돌아오는 모임', join: '새 사람이 머무는 모임', first: '처음 맡은 리더의 첫 달', care: '힘든 이야기를 듣는 모임' } },
     P: { name: '부모 세미나', field: '부모', who: '부모님', key: 'p', url: 'parent-seminar', noTime: '정하지 않음 (60분)', topic: { talk: '아이의 말이 길어지는 대화', calm: '화가 날 때 멈추는 연습', phone: '함께 정하는 휴대폰 약속', altar: '10분 가정예배' } },
-    M: { name: '재정 세미나', field: '재정', who: '성도님', key: 'm', url: 'money-seminar', noTime: '정하지 않음 (60분)', topic: { flow: '한 달 돈의 길 그리기', home: '다투지 않는 살림 대화', give: '헌금을 계획하는 살림', save: '비상금 만들기' } }
+    M: { name: '재정 세미나', field: '재정', who: '성도님', key: 'm', url: 'money-seminar', noTime: '정하지 않음 (60분)', topic: { flow: '한 달 돈의 길 그리기', home: '다투지 않는 살림 대화', give: '헌금을 계획하는 살림', save: '비상금 만들기' } },
+    W: { name: '결혼 세미나', field: '결혼', who: '참가자', key: 'w', url: 'marriage-seminar', pack: '네 주', noTime: '정하지 않음 (60분)', topic: { hope: '서로의 기대 나누기', mend: '다툰 뒤 다시 이야기하기', purse: '둘이 시작하는 살림', folks: '양가와 지낼 약속' } }
   };
   const sem = o => SEM[o.product] || null;
-  const isPack = o => !!(o.kit && o.kit.pack);   // 한 해 세미나
+  const isPack = o => !!(o.kit && o.kit.pack);   // 네 주제를 한꺼번에 만드는 의뢰
+  const packOf = S => (S && S.pack) || '한 해';   // 결혼만 네 주 세미나
   const JOB = { mail_new: '새 의뢰 알림 메일', mail_accept: '수락 안내 메일', mail_note: '고칠 것 알림 메일', mail_open: '설문 링크 메일', mail_few: '응답 부족 알림 메일',
     analyze: '계산과 해설 초안', render: 'PDF 다시 만들기', mail_draft: '초안 완성 알림 메일', mail_send: '보고서 메일', mail_reject: '거절 메일', lecture: '강의 글 쓰기', mail_lecture: '강의 자료 메일',
     mail_after: '한 달 뒤 설문 메일', mail_after_done: '한 달 뒤 설문의 답 메일', mail_say: '후기 알림 메일' };
@@ -182,7 +184,7 @@
       if (!shown.length) out.push(card(el('p', { class: 'msg us-empty' }, st.filter === 'live' ? '진행 중인 의뢰가 없어요.' : '끝난 의뢰가 없어요.')));
       else out.push(el('div', { class: 'nw-cards' }, ...shown.map(o => el('article', { class: 'nw-card' },
         el('button', { class: 'nw-card-main', type: 'button', onclick: () => openOrder(o.id) },
-          el('span', { class: 'nw-card-title' }, o.church), el('span', { class: 'nw-card-sum' }, edu ? sem(o).field + ' ' + ((o.expected || {})[o.product] || 0) + '명' + (isPack(o) ? ', 한 해 세미나' : '') : product(o))),
+          el('span', { class: 'nw-card-title' }, o.church), el('span', { class: 'nw-card-sum' }, edu ? sem(o).field + ' ' + ((o.expected || {})[o.product] || 0) + '명' + (isPack(o) ? ', ' + packOf(sem(o)) + ' 세미나' : '') : product(o))),
         el('div', { class: 'nw-card-foot' }, pill(o), el('span', { class: 'nw-card-meta' }, next(o)))))));
       return out;
     }
@@ -210,7 +212,7 @@
       add('원하는 날', md(o.want));
       if (sem(o)) {
         const k = o.kit || {}, by = sem(o).who + '들 답으로 정하기';
-        if (k.pack) add('상품', '한 해 세미나 (네 주제와 한 해 계획표)');
+        if (k.pack) add('상품', packOf(sem(o)) + ' 세미나 (네 주제와 ' + packOf(sem(o)) + ' 계획표)');
         add(k.pack ? '첫 주제' : '주제', sem(o).topic[k.topic] || by);
         add('시간', k.minutes ? k.minutes + '분' : by);
       } else add('해설 강의', o.lecture ? '원해요' : '원하지 않아요');
@@ -392,7 +394,7 @@
       if (!t) return [card(msg('자료가 아직 없어요.'))];
       const sending = pending(o, 'mail_send'), flags = r.flags || [], S = sem(o), pack = t.pack || null;
       const list = (name, a) => (a && a.length ? [lab(name), msg(a.map(x => x[0] + ' ' + x[1] + '명').join(', '))] : []);
-      const out = [form(h2(pack ? '한 해 세미나' : S.topic[t.topic] || t.topic),
+      const out = [form(h2(pack ? packOf(S) + ' 세미나' : S.topic[t.topic] || t.topic),
         pack ? el('ol', { class: 'rp-pack' }, ...pack.map(x => el('li', null, S.topic[x] || x))) : null,
         msg((pack ? '한 번에 ' : '') + t.minutes + '분. ' + (t.why === 'answers' ? S.who + ' ' + t.n + '명의 답으로 ' + (pack ? '차례를 ' : '') + '정했어요.' : t.why === 'default' ? (pack ? '정해 둔 차례로 만들었어요.' : '답으로 정하지 못해 기본 주제로 만들었어요.') : pack ? '고른 주제를 첫 번으로 놓았어요.' : '고른 주제로 만들었어요.')),
         ...list('어려운 것', t.hard), ...list('있었으면 하는 것', t.want), ...list('잘되고 있는 것', t.good), ...list('낼 수 있는 시간', t.time),
@@ -409,7 +411,7 @@
       check.addEventListener('change', () => { st.form.read = check.checked; st.confirm = null; redraw(); });
       paint();
       out.push(form(h2(label), o.status === 'sent' ? msg(md(o.sent) + '에 보냈어요.') : null, el('label', { class: 'check' }, check, '끝까지 읽었습니다'),
-        st.confirm === 'send' && !reason() ? sure(o.email + (pack ? '로 한 해 계획표와 압축 파일을 메일로 보내요.' : '로 파일 네 개를 메일로 보내요.'), '메일 보내기', () => act(async () => { const x = await api.reportSend(o.id, true); st.form.read = false; return x; }, '보낼 준비를 했어요. 일꾼이 메일을 보내요.')) : actions(send), why));
+        st.confirm === 'send' && !reason() ? sure(o.email + (pack ? '로 ' + packOf(S) + ' 계획표와 압축 파일을 메일로 보내요.' : '로 파일 네 개를 메일로 보내요.'), '메일 보내기', () => act(async () => { const x = await api.reportSend(o.id, true); st.form.read = false; return x; }, '보낼 준비를 했어요. 일꾼이 메일을 보내요.')) : actions(send), why));
       return out;
     }
 
@@ -747,8 +749,8 @@
           ...(f.product === 'dept' ? select('어떤 부서', 'audience', [['youth', '청소년부'], ['young', '청년부'], ['adult', '장년부서'], ['church', '작은 교회 전체']]) : []),
           ...(t || (f.product === 'dept' && f.audience !== 'church') ? field(t ? '부서 이름 (선택)' : '부서 이름', 'dept', { type: 'text', maxlength: '30', autocomplete: 'off' }) : []),
           ...counts.flatMap(([label, k]) => num(label, 'n' + k)),
-          ...(t && st.list.l_accepting !== undefined ? select('상품', 'pack', [['', '한 번 세미나'], ['1', '한 해 세미나']]) : []),
-          ...(t && !f.pack ? select('주제 (' + t.who + (f.product === 'L' ? '가' : '이') + ' 10명보다 적을 때)', 'topic', [['', t.who + '들 답으로 정하기'], ...Object.entries(t.topic)]) : []),
+          ...(t && st.list.l_accepting !== undefined ? select('상품', 'pack', [['', '한 번 세미나'], ['1', packOf(t) + ' 세미나']]) : []),
+          ...(t && !f.pack ? select('주제 (' + t.who + ('LW'.includes(f.product) ? '가' : '이') + ' 10명보다 적을 때)', 'topic', [['', t.who + '들 답으로 정하기'], ...Object.entries(t.topic)]) : []),
           ...(t ? select('시간', 'minutes', [['', t.noTime || t.who + '들 답으로 정하기'], ['30', '30분'], ['60', '60분']]) : []),
           ...field('원하는 날', 'want', { type: 'date' }),
           ...field('메모', 'memo', { rows: '4', maxlength: '1000' }),
@@ -768,7 +770,7 @@
         kind === 'L' && !on ? hint('‘힘든 이야기를 듣는 모임’은 목회자나 상담을 공부한 분이 대본을 읽어 본 뒤에 켜 주세요.') : null,
         want ? sure(want === 'on' ? '켜면 koinobia.com에서 누구나 ' + (seminar ? seminar.name + '를' : '리포트를') + ' 의뢰할 수 있어요.' : '끄면 새 의뢰를 받지 않아요. 진행 중인 의뢰는 그대로예요.', '바꾸기', () => set(key, want)) : null,
         ...(s[free] === undefined ? [] : [...field('무료로 맡을 교회 수', free, { type: 'number', min: '0', max: '999' }, s[free]),
-          hint('이만큼 수락하면 접수가 저절로 닫혀요. 비우면 ' + (seminar ? '한 번 세미나에 19,900원, 한 해 세미나에 49,900원을 받아요.' : '리포트마다 정한 값을 받아요.')),
+          hint('이만큼 수락하면 접수가 저절로 닫혀요. 비우면 ' + (seminar ? '한 번 세미나에 19,900원, ' + packOf(seminar) + ' 세미나에 49,900원을 받아요.' : '리포트마다 정한 값을 받아요.')),
           actions(btn('저장', () => set(free, String(st.form[free]).trim())))]));
     }
 
