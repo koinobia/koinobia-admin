@@ -18,7 +18,7 @@
   Q.L = JSON.parse(JSON.stringify(Q.T));
   Q.L[0].title = '지난 한 달, 소그룹 모임에서 가장 어려웠던 순간은 언제였나요? 두 개까지 골라 주세요.'; Q.L[0].opts = ['물어도 대답이 없다', '한 사람이 오래 말한다', '답하기 어려운 질문을 받는다', '힘든 일을 겪는 사람을 돕기 어렵다', '없다'];
   Q.P = [{ id: 'dept', type: 'one', title: '한 아이를 떠올리며 답해 주세요. 그 아이는 어디에 속하나요?', opts: ['초등학교에 들어가기 전', '초등학생', '중학생이나 고등학생', '스무 살이 넘었다'], req: true }, { id: 'area', type: 'many', title: '요즘 가장 어려운 것은 어느 쪽인가요? 두 개까지 골라 주세요.', opts: ['아이와 이야기하는 일', '아이의 생활을 돕는 일', '집에서 신앙을 나누는 일', '부모인 나 자신', '어려운 것이 없다'], max: 2, none: 4, req: true }];
-  const setting = {"bank": "시험은행 000-00-000000 견본", "reply_to": "", "accepting": "on", "t_accepting": "off", "t_pilot": "10", "l_accepting": "off", "l_pilot": "10", "p_accepting": "off", "p_pilot": "10"};
+  const setting = {"bank": "시험은행 000-00-000000 견본", "reply_to": "", "accepting": "on", "pilot": "3", "t_accepting": "off", "t_pilot": "10", "l_accepting": "off", "l_pilot": "10", "p_accepting": "off", "p_pilot": "10"};
   const FLAGS = [{"id": "", "kind": "AI", "note": "AI 열쇠가 없어요. 숫자만 옮긴 기본 문장으로 채웠어요. 직접 고치거나 [다시 만들기]를 눌러 주세요."}, {"id": "rec.0.do", "kind": "표현", "note": "쓰지 않기로 한 표현이에요: 단순히"}, {"id": "text.sat", "kind": "숫자", "note": "합계표에 없는 숫자예요: 12명"}];
   if (q.has('off')) setting.accepting = 'off';
   const bad = m => Object.assign(new Error('bad: ' + m), { message: 'bad: ' + m, code: 'P0001', status: 400 });
