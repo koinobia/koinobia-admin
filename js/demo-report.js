@@ -19,14 +19,15 @@
   Q.L[0].title = '지난 한 달, 소그룹 모임에서 가장 어려웠던 순간은 언제였나요? 두 개까지 골라 주세요.'; Q.L[0].opts = ['물어도 대답이 없다', '한 사람이 오래 말한다', '답하기 어려운 질문을 받는다', '힘든 일을 겪는 사람을 돕기 어렵다', '없다'];
   Q.P = [{ id: 'dept', type: 'one', title: '한 아이를 떠올리며 답해 주세요. 그 아이는 어디에 속하나요?', opts: ['초등학교에 들어가기 전', '초등학생', '중학생이나 고등학생', '스무 살이 넘었다'], req: true }, { id: 'area', type: 'many', title: '요즘 가장 어려운 것은 어느 쪽인가요? 두 개까지 골라 주세요.', opts: ['아이와 이야기하는 일', '아이의 생활을 돕는 일', '집에서 신앙을 나누는 일', '부모인 나 자신', '어려운 것이 없다'], max: 2, none: 4, req: true }];
   Q.M = [{ id: 'dept', type: 'one', title: '지금 살림은 어디에 가장 가까운가요?', opts: ['혼자 꾸리거나 이제 시작한 청년의 살림', '아이를 키우는 가정의 살림', '은퇴를 앞두었거나 은퇴한 뒤의 살림', '그 밖의 살림'], req: true }, { id: 'area', type: 'many', title: '요즘 살림에서 가장 어려운 것은 어느 쪽인가요? 두 개까지 골라 주세요.', opts: ['돈을 쓰는 일', '함께 쓰고 드리는 일', '빌리고 갚는 일', '모으고 지키는 일', '어려운 것이 없다'], max: 2, none: 4, req: true }];
-  const setting = {"bank": "시험은행 000-00-000000 견본", "reply_to": "", "accepting": "on", "pilot": "3", "t_accepting": "off", "t_pilot": "10", "l_accepting": "off", "l_pilot": "10", "p_accepting": "off", "p_pilot": "10", "m_accepting": "off", "m_pilot": "10"};
+  Q.W = [{ id: 'dept', type: 'one', title: '상대와 의논하지 말고 따로 답해 주세요. 지금 어디에 해당하나요?', opts: ['결혼을 준비하고 있다', '결혼한 지 3년이 되지 않았다', '결혼한 지 3년이 넘었다'], req: true }, { id: 'area', type: 'many', title: '둘이 지내며 가장 어려운 것은 어느 쪽인가요? 두 개까지 골라 주세요.', opts: ['둘이 이야기하는 일', '둘이 살림하는 일', '양가와 지내는 일', '함께 신앙생활 하는 일', '어려운 것이 없다'], max: 2, none: 4, req: true }];
+  const setting = {"bank": "시험은행 000-00-000000 견본", "reply_to": "", "accepting": "on", "pilot": "3", "t_accepting": "off", "t_pilot": "10", "l_accepting": "off", "l_pilot": "10", "p_accepting": "off", "p_pilot": "10", "m_accepting": "off", "m_pilot": "10", "w_accepting": "off", "w_pilot": "10"};
   const FLAGS = [{"id": "", "kind": "AI", "note": "AI 열쇠가 없어요. 숫자만 옮긴 기본 문장으로 채웠어요. 직접 고치거나 [다시 만들기]를 눌러 주세요."}, {"id": "rec.0.do", "kind": "표현", "note": "쓰지 않기로 한 표현이에요: 단순히"}, {"id": "text.sat", "kind": "숫자", "note": "합계표에 없는 숫자예요: 12명"}];
   if (q.has('off')) setting.accepting = 'off';
   const bad = m => Object.assign(new Error('bad: ' + m), { message: 'bad: ' + m, code: 'P0001', status: 400 });
   const iso = dayAgo => new Date(Date.now() - (dayAgo || 0) * 864e5).toISOString();
   const kday = plus => new Date(Date.now() + 9 * 36e5 + (plus || 0) * 864e5).toISOString().slice(0, 10);
   const copy = v => JSON.parse(JSON.stringify(v));
-  const PRICE = { dept: 9900, A: 19900, B: 9900, C: 9900, all: 29900, T: 19900, L: 19900, P: 19900, M: 19900 };
+  const PRICE = { dept: 9900, A: 19900, B: 9900, C: 9900, all: 29900, T: 19900, L: 19900, P: 19900, M: 19900, W: 19900 };
   const kindsOf = p => (p === 'all' ? ['A', 'B', 'C'] : [p]);
   let nextNo = 19, oneError = mode === 'error';
 
@@ -44,10 +45,10 @@
   const job = (kind, left, state, note) => ({ kind, state: state || 'wait', note: note || '', at: iso(0), left: left == null ? 1 : left });
   const result = rev => ({ stats: { fields: FIELDS }, texts: copy(TEXTS), flags: copy(FLAGS), rev, pdf_rev: rev, pages: 11, updated: iso(0), lecture_ok: true, lecture: null });
 
-  const TP = { T: ['wait', 'recall', 'focus', 'plan'], L: ['open', 'share', 'seek', 'care'], P: ['talk', 'calm', 'phone', 'altar'], M: ['flow', 'home', 'give', 'save'] }, semOf = o => !!TP[o.product];
+  const TP = { T: ['wait', 'recall', 'focus', 'plan'], L: ['open', 'share', 'seek', 'care'], P: ['talk', 'calm', 'phone', 'altar'], M: ['flow', 'home', 'give', 'save'], W: ['hope', 'mend', 'purse', 'folks'] }, semOf = o => !!TP[o.product];
   const kit = o => { const k = o.kit || {}, L = o.product === 'L', first = k.topic || TP[o.product][0], n = o.surveys.length && !o.surveys[0].skip ? o.surveys[0].n : 0;
-    return { stats: { T: { n, topic: first, minutes: k.minutes || 60, why: k.topic ? 'chosen' : n ? 'answers' : 'default', hard: !n ? [] : o.product === 'M' ? [['돈이 어디로 갔는지 모르겠다', 7], ['가족과 돈 이야기를 하면 다툰다', 5]] : o.product === 'P' ? [['물어도 짧게만 대답한다', 7], ['휴대폰 때문에 자주 다툰다', 5]] : L ? [['물어도 대답이 없다', 7], ['한 사람이 오래 말한다', 5]] : [['질문해도 대답이 없다', 8], ['지난주에 배운 것을 물으면 기억하지 못한다', 5]], want: n && !'PM'.includes(o.product) ? [['준비할 시간', 7], ['방법을 배우는 것', 4]] : [], good: n ? [[o.product === 'M' ? '꼭 필요한 것부터 쓴다' : o.product === 'P' ? '함께 밥을 먹는다' : L ? '모임원이 꾸준히 온다' : '아이들이 반갑게 온다', 9]] : [], time: n && o.product !== 'P' ? [['1시간', 8]] : [], ...(k.pack ? { pack: [first].concat(TP[o.product].filter(x => x !== first)) } : {}) } },
-      texts: {}, flags: n && !'PM'.includes(o.product) ? [{ id: '', kind: '답', note: (L ? '리더' : '선생님') + '들은 방법을 배우는 것보다 ‘준비할 시간’이 필요하다고 더 많이 답했어요. 메일에도 이 말을 적어 보내요.' }] : [], rev: 1, pdf_rev: 1, pages: k.pack ? 41 : 9, updated: iso(0), lecture_ok: false, lecture: null }; };
+    return { stats: { T: { n, topic: first, minutes: k.minutes || 60, why: k.topic ? 'chosen' : n ? 'answers' : 'default', hard: !n ? [] : o.product === 'W' ? [['집안일을 누가 할지 자꾸 부딪힌다', 7], ['다투고 나면 말을 안 하게 된다', 5]] : o.product === 'M' ? [['돈이 어디로 갔는지 모르겠다', 7], ['가족과 돈 이야기를 하면 다툰다', 5]] : o.product === 'P' ? [['물어도 짧게만 대답한다', 7], ['휴대폰 때문에 자주 다툰다', 5]] : L ? [['물어도 대답이 없다', 7], ['한 사람이 오래 말한다', 5]] : [['질문해도 대답이 없다', 8], ['지난주에 배운 것을 물으면 기억하지 못한다', 5]], want: n && !'PMW'.includes(o.product) ? [['준비할 시간', 7], ['방법을 배우는 것', 4]] : [], good: n ? [[o.product === 'W' ? '함께 웃는 일이 많다' : o.product === 'M' ? '꼭 필요한 것부터 쓴다' : o.product === 'P' ? '함께 밥을 먹는다' : L ? '모임원이 꾸준히 온다' : '아이들이 반갑게 온다', 9]] : [], time: n && !'PMW'.includes(o.product) ? [['1시간', 8]] : [], ...(k.pack ? { pack: [first].concat(TP[o.product].filter(x => x !== first)) } : {}) } },
+      texts: {}, flags: o.product === 'W' ? [{ id: '', kind: '읽기', note: '결혼 세미나는 목회자나 상담을 공부한 분이 대본을 읽은 뒤에만 보내 주세요.' }] : n && !'PM'.includes(o.product) ? [{ id: '', kind: '답', note: (L ? '리더' : '선생님') + '들은 방법을 배우는 것보다 ‘준비할 시간’이 필요하다고 더 많이 답했어요. 메일에도 이 말을 적어 보내요.' }] : [], rev: 1, pdf_rev: 1, pages: k.pack ? 41 : 9, updated: iso(0), lecture_ok: false, lecture: null }; };
 
   const items = mode === 'empty' ? [] : (() => {
     const all = { product: 'all', audience: '', dept: '', price: 29900, expected: { A: 90, B: 30, C: 15 } };
@@ -89,13 +90,14 @@
     const l17 = order(17, '샘솟는교회', 'few', Object.assign({}, T, { product: 'L', dept: '목장', expected: { L: 11 } })); makeSurveys(l17, { L: 5 });
     const p20 = order(20, '들꽃교회', 'draft', Object.assign({}, T, { product: 'P', dept: '부모 모임', expected: { P: 14 } })); makeSurveys(p20, { P: 11 }); p20.result = kit(p20); p20.code = 'K017-1';
     const p21 = order(21, '새벽별교회', 'draft', Object.assign({}, T, { product: 'M', dept: '살림 모임', expected: { M: 14 } })); makeSurveys(p21, { M: 11 }); p21.result = kit(p21); p21.code = 'K018-1';
+    const p22 = order(22, '물댄교회', 'draft', Object.assign({}, T, { product: 'W', dept: '신혼부부 모임', expected: { W: 14 }, kit: { pack: true } })); makeSurveys(p22, { W: 12 }); p22.result = kit(p22); p22.code = 'K019-1';
     const SUMS = [{ title: '세미나에서 정한 것을 한 달 동안 해 보셨나요?', rows: [['여러 번 해 보았다', 5], ['한두 번 해 보았다', 6], ['아직 해 보지 못했다', null], ['세미나에 오지 못했다', null]] }, { title: '무엇이 달라졌나요? 두 개까지 골라 주세요.', rows: [['아이들이 말을 더 많이 한다', 7], ['공과를 준비하기가 쉬워졌다', 4], ['아직 달라진 것이 없다', null]] }];
     const t18 = order(18, '단비교회', 'sent', Object.assign({}, T, { sent: iso(40), expected: { T: 14 }, after: { state: 'closed', asked: true, n: 12, sums: SUMS, say: '선생님들이 질문을 하나씩 준비해 옵니다. 아이들이 먼저 말을 꺼냅니다.', say_ok: true, say_named: false } })); makeSurveys(t18, { T: 13 }); t18.result = kit(t18);
     const t19 = order(19, '너른들교회', 'sent', Object.assign({}, T, { sent: iso(3), expected: { T: 12 }, after: { state: 'wait', due: kday(20), n: 0 } })); makeSurveys(t19, { T: 11 }); t19.result = kit(t19);
     t18.code = 'K015-1'; t19.code = 'K016-1';
     l16.code = 'K013-1'; l17.code = 'K014-1';
     t13.code = 'K011-1'; t14.code = 'K012-1';
-    return [p21, p20, t19, t18, l17, l16, l15, t14, t13, t12, o11, o10, o9, o8, o7, o6, o5, o4, o3, o2, o1];
+    return [p22, p21, p20, t19, t18, l17, l16, l15, t14, t13, t12, o11, o10, o9, o8, o7, o6, o5, o4, o3, o2, o1];
   })();
 
   // 교회 관리 번호: 수락된 의뢰에서 만들고, 새벽별교회(예전에 청년부가 의뢰)를 하나 더 둔다
@@ -156,7 +158,7 @@
     if (q.has('noreport')) throw Object.assign(new Error('not found'), { message: 'not found', code: 'PGRST202', status: 404 });
     const fn = name.slice('admin_report_'.length);
     if (fn === 'list') {
-      return { items: items.map(row), accepting: setting.accepting === 'on', t_accepting: setting.t_accepting === 'on', l_accepting: setting.l_accepting === 'on', fields: { T: setting.t_accepting === 'on', L: setting.l_accepting === 'on', P: setting.p_accepting === 'on', M: setting.m_accepting === 'on' }, worker_key: !q.has('noworker'),
+      return { items: items.map(row), accepting: setting.accepting === 'on', t_accepting: setting.t_accepting === 'on', l_accepting: setting.l_accepting === 'on', fields: { T: setting.t_accepting === 'on', L: setting.l_accepting === 'on', P: setting.p_accepting === 'on', M: setting.m_accepting === 'on', W: setting.w_accepting === 'on' }, worker_key: !q.has('noworker'),
         worker_seen: q.has('noworker') ? null : q.has('oldworker') ? iso(1) : iso(0) };
     }
     if (fn === 'setting_get') return copy(setting);
