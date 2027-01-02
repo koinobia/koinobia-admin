@@ -757,17 +757,18 @@
     }
 
     // ---- 설정 ----
-    // 세미나는 리포트와 따로 열고 닫는다. 옛 서버는 l_accepting을 주지 않아 칸을 그리지 않는다
-    function seminarCard(kind, s, set) {
-      const seminar = SEM[kind], tag = 't' + kind + ':', key = seminar.key + '_accepting', free = seminar.key + '_pilot', on = s[key] === 'on';
-      const opt = (v, t) => el('button', { class: 'sw-opt', type: 'button', disabled: st.busy, 'aria-pressed': String((v === 'on') === on), onclick: () => { st.confirm = (v === 'on') === on ? null : tag + v; redraw(); } }, t);
-      const want = st.confirm === tag + 'on' ? 'on' : st.confirm === tag + 'off' ? 'off' : '';
-      return form(h2(seminar.field + ' 의뢰 받기'), el('div', { class: 'sw-seg eq', role: 'group', 'aria-label': seminar.field + ' 의뢰 받기' }, opt('off', '받지 않기'), opt('on', '받기')),
+    // 리포트와 교육의 설정은 같은 칸, 같은 차례다: 의뢰 받기(교육은 분야마다), 입금 안내, 답장 받을 주소. 접수와 무료로 맡을 교회 수는 상품마다 따로 두고, 계좌와 답장 주소는 함께 쓴다
+    function acceptCard(kind, s, set) {
+      const seminar = SEM[kind], pre = seminar ? seminar.key + '_' : '', key = pre + 'accepting', free = pre + 'pilot', on = s[key] === 'on';
+      const title = (seminar ? seminar.field + ' ' : '') + '의뢰 받기';
+      const opt = (v, t) => el('button', { class: 'sw-opt', type: 'button', disabled: st.busy, 'aria-pressed': String((v === 'on') === on), onclick: () => { st.confirm = (v === 'on') === on ? null : key + ':' + v; redraw(); } }, t);
+      const want = st.confirm === key + ':on' ? 'on' : st.confirm === key + ':off' ? 'off' : '';
+      return form(h2(title), el('div', { class: 'sw-seg eq', role: 'group', 'aria-label': title }, opt('off', '받지 않기'), opt('on', '받기')),
         kind === 'L' && !on ? hint('‘힘든 이야기를 듣는 모임’은 목회자나 상담을 공부한 분이 대본을 읽어 본 뒤에 켜 주세요.') : null,
-        want ? sure(want === 'on' ? '켜면 koinobia.com에서 누구나 ' + seminar.name + '를 의뢰할 수 있어요.' : '끄면 새 의뢰를 받지 않아요. 진행 중인 의뢰는 그대로예요.', '바꾸기', () => set(key, want)) : null,
-        ...field('무료로 맡을 교회 수', free, { type: 'number', min: '0', max: '999' }, s[free]),
-        hint('이만큼 수락하면 접수가 저절로 닫혀요. 비우면 한 번 세미나에 19,900원, 한 해 세미나에 49,900원을 받아요.'),
-        actions(btn('저장', () => set(free, String(st.form[free]).trim()))));
+        want ? sure(want === 'on' ? '켜면 koinobia.com에서 누구나 ' + (seminar ? seminar.name + '를' : '리포트를') + ' 의뢰할 수 있어요.' : '끄면 새 의뢰를 받지 않아요. 진행 중인 의뢰는 그대로예요.', '바꾸기', () => set(key, want)) : null,
+        ...(s[free] === undefined ? [] : [...field('무료로 맡을 교회 수', free, { type: 'number', min: '0', max: '999' }, s[free]),
+          hint('이만큼 수락하면 접수가 저절로 닫혀요. 비우면 ' + (seminar ? '한 번 세미나에 19,900원, 한 해 세미나에 49,900원을 받아요.' : '리포트마다 정한 값을 받아요.')),
+          actions(btn('저장', () => set(free, String(st.form[free]).trim())))]));
     }
 
     function settingView() {
@@ -778,24 +779,16 @@
         if (/accepting$/.test(key)) st.list = Object.assign({}, st.list, { [key]: st.setting[key] === 'on' }, st.list.fields && key !== 'accepting' ? { fields: Object.assign({}, st.list.fields, { [key[0].toUpperCase()]: st.setting[key] === 'on' }) } : {});
         toast(done || '저장했어요.');
       });
-      if (edu) {
-        return [el('button', { class: 'link', type: 'button', onclick: () => toList(true) }, '목록으로'), el('h1', null, NAME + ' 설정'),
-          st.err ? el('p', { class: 'aa-err', role: 'alert' }, st.err) : null,
-          ...Object.entries(SEM).map(([k, x]) => (s[x.key + '_accepting'] === undefined ? card(msg(x.name + ' 서버 SQL이 아직 없어요. docs/setup.md의 리포트 안내대로 SQL을 다시 넣어 주세요.')) : seminarCard(k, s, set))),
-          hint('입금 계좌와 답장 받을 주소는 리포트와 함께 써요. [리포트] 메뉴의 설정에서 고쳐요.')].filter(x => x != null);
-      }
-      const on = s.accepting === 'on';
-      const opt = (v, t) => el('button', { class: 'sw-opt', type: 'button', disabled: st.busy, 'aria-pressed': String((v === 'on') === on),
-        onclick: () => { st.confirm = (v === 'on') === on ? null : 'accepting:' + v; redraw(); } }, t);
-      const want = st.confirm === 'accepting:on' ? 'on' : st.confirm === 'accepting:off' ? 'off' : '';
-      return [el('button', { class: 'link', type: 'button', onclick: () => toList(true) }, '목록으로'), el('h1', null, '리포트 설정'),
+      const both = ' 리포트와 교육이 함께 써요.';
+      // 옛 서버는 새 분야의 accepting을 주지 않아 칸 대신 안내를 보인다
+      const accept = edu ? Object.entries(SEM).map(([k, x]) => (s[x.key + '_accepting'] === undefined ? card(msg(x.name + ' 서버 SQL이 아직 없어요. docs/setup.md의 리포트 안내대로 SQL을 다시 넣어 주세요.')) : acceptCard(k, s, set))) : [acceptCard('', s, set)];
+      return [el('button', { class: 'link', type: 'button', onclick: () => toList(true) }, '목록으로'), el('h1', null, NAME + ' 설정'),
         st.err ? el('p', { class: 'aa-err', role: 'alert' }, st.err) : null,
-        form(h2('의뢰 받기'), el('div', { class: 'sw-seg eq', role: 'group', 'aria-label': '의뢰 받기' }, opt('off', '받지 않기'), opt('on', '받기')),
-          want ? sure(want === 'on' ? '켜면 koinobia.com에서 누구나 리포트를 의뢰할 수 있어요.' : '끄면 새 의뢰를 받지 않아요. 진행 중인 의뢰는 그대로예요.', '바꾸기', () => set('accepting', want)) : null),
+        ...accept,
         form(h2('입금 안내'), ...field('계좌', 'bank', { rows: '3', maxlength: '300', placeholder: '은행 이름, 계좌 번호, 예금주' }, s.bank),
-          hint('수락 메일과 교회 화면에 그대로 보여요.'), actions(btn('저장', () => set('bank', st.form.bank.trim())))),
+          hint('수락 메일과 교회 화면에 그대로 보여요.' + both), actions(btn('저장', () => set('bank', st.form.bank.trim())))),
         form(h2('답장 받을 주소'), ...field('이메일', 'reply_to', { type: 'email', maxlength: '120', autocomplete: 'off' }, s.reply_to),
-          hint('교회에 가는 메일에 답장하면 이 주소로 와요. 비우면 메일을 보낸 지메일로 와요.'), actions(btn('저장', () => {
+          hint('교회에 가는 메일에 답장하면 이 주소로 와요. 비우면 메일을 보낸 지메일로 와요.' + both), actions(btn('저장', () => {
             const v = st.form.reply_to.trim();
             if (v && !EMAIL.test(v)) { st.err = '이메일 주소를 다시 확인해 주세요.'; toast(st.err); return redraw(); }
             set('reply_to', v);
