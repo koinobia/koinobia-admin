@@ -1,17 +1,18 @@
-/* 리포트: 교회가 의뢰한 이름 없는 설문(코이노비아 리포트)과 교육(교사 세미나 T, 리더 세미나 L, 부모 세미나 P)을 다룬다. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐 보낸다. 보낸 뒤에는 해설 강의 자료를 만든다.
+/* 리포트: 교회가 의뢰한 이름 없는 설문(코이노비아 리포트)과 교육(교사 세미나 T, 리더 세미나 L, 부모 세미나 P, 재정 세미나 M)을 다룬다. 수락하고, 입금을 확인하고, 초안을 읽고 고쳐 보낸다. 보낸 뒤에는 해설 강의 자료를 만든다.
    담당자 연락처, 의뢰 메모, 이름 없는 응답은 화면 메모리에서만 쓴다(저장소에 적지 않는다). 글은 모두 textContent로만 넣는다(UI.el).
    교회끼리 순위나 비교는 없다. 목록은 서버가 준 순서(새 것이 위) 그대로다. */
 (function () {
   const { el, toast } = UI;
   const SITE = 'https://koinobia.com/report';
   const STATE = { new: '새 의뢰', accepted: '확인 기다림', open: '응답 받는 중', few: '응답 부족', closed: '만드는 중', draft: '읽고 보내기', sent: '보냄', rejected: '거절', cancelled: '취소' };
-  const PRODUCT = { A: '교인 전체', B: '섬기는 사람', C: '새가족', all: '교회 종합', T: '교사 세미나', L: '리더 세미나', P: '부모 세미나' };
+  const PRODUCT = { A: '교인 전체', B: '섬기는 사람', C: '새가족', all: '교회 종합', T: '교사 세미나', L: '리더 세미나', P: '부모 세미나', M: '재정 세미나' };
   // 세미나마다 다른 것. noTime은 설문에서 시간을 묻지 않는 세미나가 시간을 비웠을 때의 말이다. 주제는 koinobia-report의 report/topics, 설정 이름은 서버의 report_setting과 같다
   const SEM = {
     T: { name: '교사 세미나', field: '교사', who: '선생님', key: 't', url: 'teacher-seminar', noTime: '정하지 않음 (60분)', topic: { recall: '아이들이 기억하는 공과', wait: '묻고 기다리는 공과', plan: '공과 30분 다시 짜기', focus: '떠드는 반 이끌기',
       live: '주일에서 평일로 이어지는 공과', level: '수준이 다른 아이들과 함께 배우기', unsure: '모르는 질문을 받았을 때', stay: '새 친구가 머무는 반', absent: '오지 않는 아이에게 다가가기', parent: '부모와 함께 가르치기', begin: '처음 맡은 교사의 첫 달', last: '오래 섬기는 교사 모임' } },
     L: { name: '리더 세미나', field: '리더', who: '리더', key: 'l', url: 'leader-seminar', noTime: '정하지 않음 (60분)', topic: { open: '말문이 열리는 모임', share: '함께 말하는 모임', seek: '함께 답을 찾는 모임', life: '생활로 이어지는 나눔', back: '본문으로 돌아오는 모임', join: '새 사람이 머무는 모임', first: '처음 맡은 리더의 첫 달', care: '힘든 이야기를 듣는 모임' } },
-    P: { name: '부모 세미나', field: '부모', who: '부모님', key: 'p', url: 'parent-seminar', noTime: '정하지 않음 (60분)', topic: { talk: '아이의 말이 길어지는 대화', calm: '화가 날 때 멈추는 연습', phone: '함께 정하는 휴대폰 약속', altar: '10분 가정예배' } }
+    P: { name: '부모 세미나', field: '부모', who: '부모님', key: 'p', url: 'parent-seminar', noTime: '정하지 않음 (60분)', topic: { talk: '아이의 말이 길어지는 대화', calm: '화가 날 때 멈추는 연습', phone: '함께 정하는 휴대폰 약속', altar: '10분 가정예배' } },
+    M: { name: '재정 세미나', field: '재정', who: '성도님', key: 'm', url: 'money-seminar', noTime: '정하지 않음 (60분)', topic: { flow: '한 달 돈의 길 그리기', home: '다투지 않는 살림 대화', give: '헌금을 계획하는 살림', save: '비상금 만들기' } }
   };
   const sem = o => SEM[o.product] || null;
   const isPack = o => !!(o.kit && o.kit.pack);   // 한 해 세미나

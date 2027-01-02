@@ -61,7 +61,7 @@
       if (!x) return '';
       let m;
       if (action === 'report_rows') return { A: '교인 전체', B: '섬기는 사람', C: '새가족', dept: '부서' }[x] || x;
-      if (action === 'report_setting') return { accepting: '리포트 의뢰 받기', pilot: '리포트 무료로 맡을 교회 수', bank: '입금 안내', reply_to: '답장 받을 주소', t_accepting: '교사 의뢰 받기', t_pilot: '교사 무료로 맡을 교회 수', l_accepting: '리더 의뢰 받기', l_pilot: '리더 무료로 맡을 교회 수', p_accepting: '부모 의뢰 받기', p_pilot: '부모 무료로 맡을 교회 수' }[x] || x;
+      if (action === 'report_setting') return { accepting: '리포트 의뢰 받기', pilot: '리포트 무료로 맡을 교회 수', bank: '입금 안내', reply_to: '답장 받을 주소', t_accepting: '교사 의뢰 받기', t_pilot: '교사 무료로 맡을 교회 수', l_accepting: '리더 의뢰 받기', l_pilot: '리더 무료로 맡을 교회 수', p_accepting: '부모 의뢰 받기', p_pilot: '부모 무료로 맡을 교회 수', m_accepting: '재정 의뢰 받기', m_pilot: '재정 무료로 맡을 교회 수' }[x] || x;
       if (/^report_/.test(action)) return '의뢰 ' + x + '번';
       if (action === 'account_suspend' && (m = /^days=(\d+),reason=(\w+)$/.exec(x))) return m[1] + '일, ' + (REASON[m[2]] || m[2]);
       if (action === 'feature' && (m = /^(\w+):(\w+)=(\w+)$/.exec(x))) return (APPS[m[1]] || m[1]) + ' ' + (FEATURE[m[2]] || m[2]) + ' ' + PLAN_ARROW + ' ' + (SW[m[3]] || m[3]);
